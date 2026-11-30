@@ -28,9 +28,27 @@ git clone https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-cata
 
 ## Skema Struktur Kolom Data
 
-| Nama Kolom       | Tipe Data | Deskripsi Makna Bisnis         |
-| ---------------- | :-------: | ------------------------------ |
-| `timestamp`    | Datetime | Waktu terjadinya gempa         |
-| `wilayah`      |   Utf8   | Nama provinsi / kota / stasiun |
-| `kategori`     |   Utf8   | Pengelompokan jenis data       |
-| `nilai_metrik` |  Float64  | Angka pengukuran<br /> utama   |
+| Nama Kolom | Tipe Data | Deskripsi Makna Bisnis |
+|------------|:---------:|------------------------|
+| `time` | Datetime | Waktu terjadinya gempa bumi (UTC) |
+| `latitude` | Float64 | Koordinat lintang lokasi gempa |
+| `longitude` | Float64 | Koordinat bujur lokasi gempa |
+| `depth` | Float64 | Kedalaman pusat gempa (km) |
+| `mag` | Float64 | Besarnya magnitudo gempa |
+| `magType` | Utf8 | Jenis pengukuran magnitudo |
+| `nst` | Float64 | Jumlah stasiun seismik untuk menentukan lokasi gempa |
+| `gap` | Float64 | Celah azimut terbesar antarstasiun seismik (derajat) |
+| `dmin` | Float64 | Jarak episentrum ke stasiun terdekat (derajat) |
+| `rms` | Float64 | RMS residual waktu tempuh gelombang seismik (detik) |
+| `net` | Utf8 | Kode jaringan seismik penyedia informasi |
+| `id` | Utf8 | Identitas unik kejadian seismik |
+| `updated` | Datetime | Waktu terakhir pembaruan data (UTC) |
+| `place` | Utf8 | Deskripsi lokasi geografis gempa |
+| `type` | Utf8 | Kategori kejadian seismik |
+| `horizontalError` | Float64 | Ketidakpastian posisi horizontal (km) |
+| `depthError` | Float64 | Ketidakpastian kedalaman gempa (km) |
+| `magError` | Float64 | Ketidakpastian pengukuran magnitudo |
+| `magNst` | Float64 | Jumlah stasiun untuk menghitung magnitudo |
+| `status` | Utf8 | Status peninjauan data kejadian |
+| `locationSource` | Utf8 | Sumber penentuan lokasi gempa |
+| `magSource` | Utf8 | Sumber penentuan magnitudo gempa |
