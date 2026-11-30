@@ -79,8 +79,8 @@ Konsep ini sejalan dengan layanan katalog gempa USGS yang menyediakan pencarian 
 | Parameter                          | Keterangan                                                                                                                                                                                        |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Nama Dataset**             | USGS Global Earthquake Catalog                                                                                                                                                                    |
-| **Sumber Asli**              | [USGS Earthquake Catalog](https://earthquake.usgs.gov/earthquakes/search/)                                                                                                                        |
-| **Sumber Dataset**           | [Hugging Face Dataset](https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog)                                                                                                 |
+| **Sumber Asli**              | [USGS Earthquake Catalog](https://earthquake.usgs.gov/earthquakes/search/)                                                                                                                         |
+| **Sumber Dataset**           | [Hugging Face Dataset](https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog)                                                                                                  |
 | **Format Awal**              | CSV                                                                                                                                                                                               |
 | **Ukuran Data**              | 527 MB                                                                                                                                                                                            |
 | **Jumlah Baris**             | 2.864.890 records                                                                                                                                                                                 |
@@ -156,12 +156,12 @@ flowchart TD
 
 ### Penjelasan Aliran Informasi
 
-| Layer | Komponen | Fungsi |
-|-------|----------|--------|
-| Data Source & Storage | USGS, Polars, CSV, Parquet | Pengambilan, preprocessing, dan penyimpanan dataset |
-| Analytics Engine | DuckDB, Polars | Filtering, agregasi, transformasi, dan feature engineering |
-| Application Layer | Streamlit, Plotly | Caching, KPI, filter interaktif, dan visualisasi data |
-| Deployment Environment | Docker, Hugging Face Spaces | Pengemasan dan publikasi aplikasi dashboard |
+| Layer                  | Komponen                    | Fungsi                                                     |
+| ---------------------- | --------------------------- | ---------------------------------------------------------- |
+| Data Source & Storage  | USGS, Polars, CSV, Parquet  | Pengambilan, preprocessing, dan penyimpanan dataset        |
+| Analytics Engine       | DuckDB, Polars              | Filtering, agregasi, transformasi, dan feature engineering |
+| Application Layer      | Streamlit, Plotly           | Caching, KPI, filter interaktif, dan visualisasi data      |
+| Deployment Environment | Docker, Hugging Face Spaces | Pengemasan dan publikasi aplikasi dashboard                |
 
 Dataset mentah dalam format CSV akan melalui tahap
 preprocessing menggunakan Polars sebelum disimpan dalam
@@ -182,12 +182,12 @@ agar dapat diakses oleh pengguna melalui web browser.
 
 ### Penjelasan Aliran Informasi
 
-| Layer | Komponen | Fungsi |
-|-------|----------|--------|
-| Data Source & Storage | USGS, CSV, Parquet | Pengambilan dan penyimpanan dataset gempa bumi global |
-| Analytics Engine | DuckDB, Polars | Filtering, agregasi, transformasi, dan feature engineering |
-| Application Layer | Streamlit, Plotly | Caching, filter interaktif, dan visualisasi data |
-| Deployment | Docker, Hugging Face Spaces | Pengemasan dan publikasi aplikasi dashboard |
+| Layer                 | Komponen                    | Fungsi                                                     |
+| --------------------- | --------------------------- | ---------------------------------------------------------- |
+| Data Source & Storage | USGS, CSV, Parquet          | Pengambilan dan penyimpanan dataset gempa bumi global      |
+| Analytics Engine      | DuckDB, Polars              | Filtering, agregasi, transformasi, dan feature engineering |
+| Application Layer     | Streamlit, Plotly           | Caching, filter interaktif, dan visualisasi data           |
+| Deployment            | Docker, Hugging Face Spaces | Pengemasan dan publikasi aplikasi dashboard                |
 
 Dataset mentah dalam format CSV akan melalui tahap
 preprocessing menggunakan Polars sebelum disimpan dalam
@@ -225,19 +225,19 @@ Hasil query tersebut digunakan untuk menampilkan tren jumlah kejadian gempa, rat
 
 ### 4.2 Peran Polars (Transformasi Data)
 
-Polars digunakan sebagai library data processing untuk melakukan transformasi data secara cepat dan efisien. Polars dipilih karena mendukung *lazy execution*, pemrosesan paralel, dan efisiensi penggunaan memori, sehingga cocok untuk mengolah dataset berukuran besar. 
+Polars digunakan sebagai library data processing untuk melakukan transformasi data secara cepat dan efisien. Polars dipilih karena mendukung *lazy execution*, pemrosesan paralel, dan efisiensi penggunaan memori, sehingga cocok untuk mengolah dataset berukuran besar.
 
 Operasi transformasi yang dilakukan menggunakan Polars meliputi:
 
-| No. | Operasi Polars |
-| --- | --- |
-| 1 | **Data Cleaning:** Menghapus atau menangani records yang memiliki nilai kosong pada kolom penting seperti waktu, magnitudo, latitude, dan longitude. |
-| 2 | **Feature Engineering Temporal:** Membuat fitur tambahan berupa tahun, bulan, hari, dan jam kejadian gempa untuk mendukung analisis temporal. |
-| 3 | **Regional Feature Engineering:** Membentuk atribut wilayah berdasarkan informasi lokasi pada kolom `place` atau pemetaan geografis menggunakan koordinat `latitude` dan `longitude`. |
-| 4 | **Magnitude Classification:** Mengelompokkan kejadian gempa ke dalam kategori magnitudo, misalnya ringan, sedang, kuat, dan besar sesuai batas klasifikasi yang ditentukan dalam penelitian. |
-| 5 | **Moving Average:** Menghitung rata-rata pergerakan jumlah kejadian gempa berdasarkan periode tertentu untuk membantu mengidentifikasi tren aktivitas seismik. |
-| 6 | **Pivoting:** Mengubah struktur data menjadi format matriks atau tabel ringkasan untuk membandingkan aktivitas gempa berdasarkan wilayah, tahun, atau kategori magnitudo. |
-| 7 | **Lazy Processing:** Menggunakan `scan_parquet()` agar transformasi dilakukan secara lazy dan dapat dioptimalkan sebelum data benar-benar dieksekusi. |
+| No. | Operasi Polars                                                                                                                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Data Cleaning:** Menghapus atau menangani records yang memiliki nilai kosong pada kolom penting seperti waktu, magnitudo, latitude, dan longitude.                                         |
+| 2   | **Feature Engineering Temporal:** Membuat fitur tambahan berupa tahun, bulan, hari, dan jam kejadian gempa untuk mendukung analisis temporal.                                                |
+| 3   | **Regional Feature Engineering:** Membentuk atribut wilayah berdasarkan informasi lokasi pada kolom `place` atau pemetaan geografis menggunakan koordinat `latitude` dan `longitude`.  |
+| 4   | **Magnitude Classification:** Mengelompokkan kejadian gempa ke dalam kategori magnitudo, misalnya ringan, sedang, kuat, dan besar sesuai batas klasifikasi yang ditentukan dalam penelitian. |
+| 5   | **Moving Average:** Menghitung rata-rata pergerakan jumlah kejadian gempa berdasarkan periode tertentu untuk membantu mengidentifikasi tren aktivitas seismik.                               |
+| 6   | **Pivoting:** Mengubah struktur data menjadi format matriks atau tabel ringkasan untuk membandingkan aktivitas gempa berdasarkan wilayah, tahun, atau kategori magnitudo.                    |
+| 7   | **Lazy Processing:** Menggunakan `scan_parquet()` agar transformasi dilakukan secara lazy dan dapat dioptimalkan sebelum data benar-benar dieksekusi.                                      |
 
 Transformasi ini menghasilkan data yang lebih terstruktur dan siap digunakan untuk visualisasi tren waktu, distribusi magnitudo, serta pemetaan geografis di dalam dashboard.
 
@@ -291,11 +291,11 @@ Bagian header menampilkan nama produk, deskripsi singkat,
 serta empat kartu Key Performance Indicators (KPI) yang
 diperbarui secara dinamis berdasarkan filter pengguna.
 
-| KPI | Deskripsi |
-|-----|-----------|
-| Total Earthquakes | Jumlah kejadian gempa berdasarkan filter pengguna |
-| Average Magnitude | Rata-rata magnitudo kejadian gempa |
-| Maximum Magnitude | Magnitudo tertinggi yang tercatat |
+| KPI               | Deskripsi                                                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| Total Earthquakes | Jumlah kejadian gempa berdasarkan filter pengguna                                                  |
+| Average Magnitude | Rata-rata magnitudo kejadian gempa                                                                 |
+| Maximum Magnitude | Magnitudo tertinggi yang tercatat                                                                  |
 | Period Change (%) | Persentase perubahan jumlah kejadian gempa dibandingkan periode sebelumnya dengan durasi yang sama |
 
 Keempat metrik tersebut memberikan gambaran umum mengenai
@@ -307,15 +307,15 @@ periode serta wilayah yang dipilih pengguna.
 Sidebar menyediakan berbagai parameter filter yang memungkinkan
 pengguna melakukan eksplorasi data secara lebih spesifik.
 
-| Filter | Komponen UI | Fungsi |
-|--------|-------------|--------|
-| Date Range | Range Slider | Memilih rentang tanggal kejadian gempa |
-| Magnitude Range | Range Slider | Memilih rentang magnitudo gempa |
-| Depth Range | Range Slider | Memilih rentang kedalaman gempa |
-| Region | Multiselect | Memilih wilayah atau lokasi kejadian gempa |
-| Event Type | Multiselect | Memilih kategori kejadian seismik |
-| Magnitude Type | Multiselect | Memilih jenis pengukuran magnitudo |
-| Reset Filter | Button | Mengembalikan seluruh filter ke kondisi awal |
+| Filter          | Komponen UI  | Fungsi                                       |
+| --------------- | ------------ | -------------------------------------------- |
+| Date Range      | Range Slider | Memilih rentang tanggal kejadian gempa       |
+| Magnitude Range | Range Slider | Memilih rentang magnitudo gempa              |
+| Depth Range     | Range Slider | Memilih rentang kedalaman gempa              |
+| Region          | Multiselect  | Memilih wilayah atau lokasi kejadian gempa   |
+| Event Type      | Multiselect  | Memilih kategori kejadian seismik            |
+| Magnitude Type  | Multiselect  | Memilih jenis pengukuran magnitudo           |
+| Reset Filter    | Button       | Mengembalikan seluruh filter ke kondisi awal |
 
 Perubahan parameter filter akan memperbarui KPI, grafik,
 peta, dan tabel data secara dinamis melalui query DuckDB
@@ -388,16 +388,16 @@ disusun berdasarkan penempatan dan fungsi setiap komponen
 utama, meliputi header, sidebar filter, empat kartu KPI,
 navigasi tab, panel visualisasi, dan footer.
 
-| Area Dashboard | Komponen Utama |
-|----------------|----------------|
-| Header | Nama produk dan deskripsi dashboard |
-| Sidebar | Filter tanggal, magnitudo, kedalaman, wilayah, dan kategori |
-| KPI Section | Total Earthquakes, Average Magnitude, Maximum Magnitude, Period Change |
-| Tab 1 | Line chart, range slider, moving average |
-| Tab 2 | Histogram, box plot, scatter plot, deteksi pencilan |
-| Tab 3 | Scatter map, density map, Top 10 wilayah |
-| Tab 4 | Tabel interaktif, pagination, download CSV |
-| Footer | Informasi sumber dataset dan teknologi yang digunakan |
+| Area Dashboard | Komponen Utama                                                         |
+| -------------- | ---------------------------------------------------------------------- |
+| Header         | Nama produk dan deskripsi dashboard                                    |
+| Sidebar        | Filter tanggal, magnitudo, kedalaman, wilayah, dan kategori            |
+| KPI Section    | Total Earthquakes, Average Magnitude, Maximum Magnitude, Period Change |
+| Tab 1          | Line chart, range slider, moving average                               |
+| Tab 2          | Histogram, box plot, scatter plot, deteksi pencilan                    |
+| Tab 3          | Scatter map, density map, Top 10 wilayah                               |
+| Tab 4          | Tabel interaktif, pagination, download CSV                             |
+| Footer         | Informasi sumber dataset dan teknologi yang digunakan                  |
 
 Rancangan tersebut digunakan sebagai acuan pengembangan
 antarmuka dashboard menggunakan Streamlit dan Plotly
@@ -423,8 +423,7 @@ gempa bumi berskala besar pada Hugging Face Spaces.
 
 ## 6. Pembagian Tugas & Tanggung Jawab Anggota Tim
 
-| Anggota Tim | Tanggung Jawab Utama di Phase 1 - 4                                         |
-| ----------- | --------------------------------------------------------------------------- |
-| Mahasiswa 1 | Desain arsitektur, data pipeline, dan integrasi Dockerfile                  |
-| Mahasiswa 2 | Penyusunan kueri analitik DuckDB dan optimasi partisi Parquet               |
-| Mahasiswa 3 | Desain antarmuka Streamlit, visualisasi Plotly, dan deployment ke HF Spaces |
+| Anggota Tim     | Tanggung Jawab Utama di Phase 1 - 4                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------ |
+| Khoirunnisa A.H | Desain arsitektur, data pipeline, Penyusunan kueri analitik DuckDB, dan integrasi Dockerfile           |
+| Maullana Ilham  | Optimasi partisi Parquet, Desain antarmuka Streamlit, visualisasi Plotly, dan deployment ke HF Spaces |
