@@ -92,8 +92,6 @@ Konsep ini sejalan dengan layanan katalog gempa USGS yang menyediakan pencarian 
 
 ## 3. Diagram Arsitektur Data & Aliran Informasi
 
-## 3. Diagram Arsitektur Data & Aliran Informasi
-
 Arsitektur **Global Earthquake Analytics Dashboard** dirancang
 menggunakan pendekatan berlapis untuk mendukung pemrosesan
 data gempa bumi berskala besar secara efisien, mulai dari
