@@ -425,5 +425,5 @@ gempa bumi berskala besar pada Hugging Face Spaces.
 
 | Anggota Tim     | Tanggung Jawab Utama di Phase 1 - 4                                                                    |
 | --------------- | ------------------------------------------------------------------------------------------------------ |
-| Khoirunnisa A.H | Desain arsitektur, data pipeline, Penyusunan kueri analitik DuckDB, dan integrasi Dockerfile           |
+| Khoirunnisa A.H | Desain arsitektur, data pipeline, Penyusunan kueri analitik DuckDB, dan integrasi Dockerfilegit       |
 | Maullana Ilham  | Optimasi partisi Parquet, Desain antarmuka Streamlit, visualisasi Plotly, dan deployment ke HF Spaces |
