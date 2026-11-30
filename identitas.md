@@ -1,9 +1,8 @@
 # Identitas Kelompok
 
-Nama Kelompok: [Nama Kelompok]
+Nama Kelompok: Global Earthquake Analytics
 
 | No | Nama Lengkap | NIM | Akun GitHub |
 |:--:|--------------|-----|-------------|
-| 1 | NamaDepan NamaBelakang | 200510370311000 | @username1 |
-| 2 | NamaDepan NamaBelakang | 200510370311000 | @username2 |
-| 3 | NamaDepan NamaBelakang | 200510370311000 | @username3 |
+| 1 | Khoirunnisa Hikmah | 202310370311082 | @Khoirunnisaah18 |
+| 2 | Maullana Mariandi | 202310370311093 | @Maullanailhammm |
