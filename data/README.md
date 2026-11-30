@@ -8,11 +8,11 @@ Folder ini digunakan untuk menempatkan dataset yang dipakai dalam dashboard anal
 
 ## Informasi Dataset Kelompok
 
-- **Nama Dataset:** [Isi nama dataset]
-- **Sumber Data:** [Tautan sumber resmi / URL portal]
-- **Ukuran File Mentah:** [Ukuran dalam MB / GB]
-- **Jumlah Baris:** [Jumlah baris data, minimal >500 MB atau >1 Juta Baris]
-- **Format File:** [CSV / Parquet]
+- **Nama Dataset:** **USGS Global Earthquake Catalog**
+- **Sumber Data:** [huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog](https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog)
+- **Ukuran File Mentah:** 527 MB
+- **Jumlah Baris:** 2864890
+- **Format File:** CSV
 
 ---
 
@@ -20,18 +20,17 @@ Folder ini digunakan untuk menempatkan dataset yang dipakai dalam dashboard anal
 
 Tuliskan perintah atau script untuk mengunduh dataset secara otomatis:
 
-```bash
-# Contoh pengunduhan menggunakan curl / wget:
-# curl -L -o data/dataset_mentah.parquet https://url-sumber-data.com/data.parquet
+```Shell
+git clone https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog
 ```
 
 ---
 
 ## Skema Struktur Kolom Data
 
-| Nama Kolom | Tipe Data | Deskripsi Makna Bisnis |
-|------------|:---------:|------------------------|
-| `timestamp` | Datetime | Waktu pencatatan observasi |
-| `wilayah` | Utf8 | Nama provinsi / kota / stasiun |
-| `kategori` | Utf8 | Pengelompokan jenis data |
-| `nilai_metrik` | Float64 | Angka pengukuran utama |
+| Nama Kolom       | Tipe Data | Deskripsi Makna Bisnis         |
+| ---------------- | :-------: | ------------------------------ |
+| `timestamp`    | Datetime | Waktu terjadinya gempa         |
+| `wilayah`      |   Utf8   | Nama provinsi / kota / stasiun |
+| `kategori`     |   Utf8   | Pengelompokan jenis data       |
+| `nilai_metrik` |  Float64  | Angka pengukuran<br /> utama   |
