@@ -1,25 +1,25 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-venv/
+# Virtual Environment
 .venv/
+venv/
 
-# Jupyter
-.ipynb_checkpoints
+# Python Cache
+__pycache__/
+*.pyc
+.pytest_cache/
 
-# Data
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Large Datasets
 data/raw/
 data/processed/
-*.parquet
 *.csv
-*.zip
-*.tar.gz
-!data/README.md
+*.parquet
+*.duckdb
 
-# OS
-.DS_Store
-Thumbs.db
+# Environment Variables
+.env
+
+# IDE
+.vscode/
+.idea/

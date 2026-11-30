@@ -82,8 +82,10 @@ Konsep ini sejalan dengan layanan katalog gempa USGS yang menyediakan pencarian 
 | **Sumber Asli**              | [USGS Earthquake Catalog](https://earthquake.usgs.gov/earthquakes/search/)                                                                                                                         |
 | **Sumber Dataset**           | [Hugging Face Dataset](https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog)                                                                                                  |
 | **Format Awal**              | CSV                                                                                                                                                                                               |
-| **Ukuran Data**              | 527 MB                                                                                                                                                                                            |
-| **Jumlah Baris**             | 2.864.890 records                                                                                                                                                                                 |
+| **Jumlah File CSV**          | 272                                                                                                                                                                                               |
+| **Ukuran Data Mentah**       | 529,24 MB                                                                                                                                                                                         |
+| **Jumlah Baris Mentah**      | 2.864.896 records                                                                                                                                                                                 |
+| **Jumlah Baris Nonkosong**   | 2.864.890 records                                                                                                                                                                                 |
 | **Jumlah Kolom**             | 22 kolom                                                                                                                                                                                          |
 | **Dimensi Waktu / Temporal** | 1 Januari 2001 – 25 Oktober 2025                                                                                                                                                                 |
 | **Fitur / Kolom Kunci**      | `time`, `latitude`, `longitude`, `depth`, `mag`, `magType`, `place`, `type`, `status`, `nst`, `gap`, `rms`, `horizontalError`, `depthError`, `magError`, `magNst` |
@@ -102,7 +104,7 @@ analitik, hingga visualisasi interaktif dan deployment.
 flowchart TD
     subgraph SOURCE["01 · DATA SOURCE & STORAGE"]
         direction LR
-        A["USGS Earthquake Catalog<br/>2.864.890 Records · 527 MB"]
+        A["USGS Earthquake Catalog<br/>272 CSV Files · 2.864.896 Raw Records · 529,24 MB"]
         B["Polars<br/>Data Preprocessing"]
         C[("Parquet Storage")]
         A --> B --> C

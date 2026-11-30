@@ -8,11 +8,42 @@ Folder ini digunakan untuk menempatkan dataset yang dipakai dalam dashboard anal
 
 ## Informasi Dataset Kelompok
 
-- **Nama Dataset:** **USGS Global Earthquake Catalog**
-- **Sumber Data:** [huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog](https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog)
-- **Ukuran File Mentah:** 527 MB
-- **Jumlah Baris:** 2864890
-- **Format File:** CSV
+| Parameter | Keterangan |
+|---|---|
+| Nama Dataset | USGS Global Earthquake Catalog |
+| Sumber Data | [Hugging Face Dataset](https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog) |
+| Format Data | CSV |
+| Jumlah File CSV | 272 |
+| Ukuran Dataset Mentah | 529,24 MB |
+| Jumlah Baris Mentah | 2.864.896 |
+| Jumlah Baris Kosong | 6 |
+| Jumlah Baris Nonkosong | 2.864.890 |
+| Jumlah Kolom | 22 |
+| Duplikasi ID Tidak Kosong | 0 |
+| File dengan Header Berbeda | 0 |
+
+### Dataset Validation
+
+Validasi dataset dilakukan menggunakan Polars Lazy API
+melalui notebook berikut:
+
+[`notebooks/01_data_validation.ipynb`](../notebooks/01_data_validation.ipynb)
+
+Pemeriksaan dilakukan terhadap struktur file, jumlah
+record, konsistensi header, missing values, duplikasi ID,
+baris kosong, tipe data, rentang waktu, kelengkapan periode,
+koordinat geografis, magnitudo, kedalaman, dan kategori
+kejadian seismik.
+
+Rentang waktu kejadian yang tervalidasi adalah 1 Januari 2001
+hingga 25 Oktober 2025. Terdapat 26 bulan tanpa file CSV maupun
+record; 35.839 nilai magnitudo kosong, 109.661 nilai kedalaman
+negatif, dan 9 nilai kedalaman di atas 700 km. Tidak ditemukan
+ID duplikat, perbedaan header, atau koordinat tidak valid.
+
+Dataset mentah tetap dipertahankan tanpa perubahan.
+Proses data cleaning dan feature engineering akan
+dilakukan pada tahapan berikutnya.
 
 ---
 

@@ -1,0 +1,13 @@
+-r requirements.txt
+
+# Jupyter Notebook
+jupyter
+ipykernel
+ipython
+nbformat>=4.2.0
+
+# Testing
+pytest
+
+# Performance monitoring
+psutil
