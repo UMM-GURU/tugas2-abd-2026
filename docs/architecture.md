@@ -51,7 +51,7 @@ Dashboard ini dirancang untuk menghasilkan beberapa wawasan utama sebagai beriku
    Mengidentifikasi persebaran lokasi kejadian gempa di seluruh dunia melalui peta interaktif, sehingga pengguna dapat mengetahui wilayah dengan konsentrasi kejadian gempa yang tinggi.
 3. **Magnitude & Depth Analysis (Analisis Magnitudo dan Kedalaman)**
    Memahami distribusi kekuatan gempa berdasarkan magnitudo serta karakteristik kedalaman kejadian, termasuk perbandingan gempa dangkal, menengah, dan dalam.
-4. **Seismic Hospot Identific ation (Identifikasi Wilayah Aktivitas Tinggi)**
+4. **Seismic Hotspot Identification (Identifikasi Wilayah Aktivitas Tinggi)**
    Mengidentifikasi area yang memiliki konsentrasi kejadian gempa berdasarkan frekuensi, rentang magnitudo, dan periode waktu yang dipilih pengguna.
 5. **Interactive Data Exploration (Eksplorasi Data Interaktif)**
    Memungkinkan pengguna melakukan filter berdasarkan tanggal, magnitudo, kedalaman, dan wilayah untuk memperoleh analisis yang lebih spesifik sesuai kebutuhan.
@@ -79,9 +79,12 @@ Konsep ini sejalan dengan layanan katalog gempa USGS yang menyediakan pencarian 
 | Parameter                          | Keterangan                                                                                                                                                                                        |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Nama Dataset**             | USGS Global Earthquake Catalog                                                                                                                                                                    |
-| **Sumber Resmi**             | [huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog](https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog)                                                     |
+| **Sumber Asli**              | [USGS Earthquake Catalog](https://earthquake.usgs.gov/earthquakes/search/)                                                                                                                        |
+| **Sumber Dataset**           | [Hugging Face Dataset](https://huggingface.co/datasets/mnemoraorg/usgs-global-earthquake-catalog)                                                                                                 |
 | **Format Awal**              | CSV                                                                                                                                                                                               |
 | **Ukuran Data**              | 527 MB                                                                                                                                                                                            |
+| **Jumlah Baris**             | 2.864.890 records                                                                                                                                                                                 |
+| **Jumlah Kolom**             | 22 kolom                                                                                                                                                                                          |
 | **Dimensi Waktu / Temporal** | 1 Januari 2001 – 25 Oktober 2025                                                                                                                                                                 |
 | **Fitur / Kolom Kunci**      | `time`, `latitude`, `longitude`, `depth`, `mag`, `magType`, `place`, `type`, `status`, `nst`, `gap`, `rms`, `horizontalError`, `depthError`, `magError`, `magNst` |
 
@@ -89,19 +92,116 @@ Konsep ini sejalan dengan layanan katalog gempa USGS yang menyediakan pencarian 
 
 ## 3. Diagram Arsitektur Data & Aliran Informasi
 
-Gambarkan alur bagaimana data mengalir dari disk mentah hingga ke antarmuka pengguna:
+## 3. Diagram Arsitektur Data & Aliran Informasi
 
-![1796036820760](image/architecture/1796036820760.jpg)
+Arsitektur **Global Earthquake Analytics Dashboard** dirancang
+menggunakan pendekatan berlapis untuk mendukung pemrosesan
+data gempa bumi berskala besar secara efisien, mulai dari
+pengambilan dataset, preprocessing, penyimpanan, query
+analitik, hingga visualisasi interaktif dan deployment.
 
 ```mermaid
 flowchart TD
-    A[Dataset Mentah >1M Baris Parquet/CSV] --> B[DuckDB In-Process Analytics Engine]
-    B -->|Filter & Agregasi Cepat| C[Polars LazyFrame Transformation]
-    C -->|Hasil Ringkas Terstruktur| D[Streamlit Caching Layer @st.cache_data]
-    D --> E[Interactive UI Controls: Sidebar Widgets & Date Pickers]
-    E --> F[Plotly Express / Altair Charts]
-    F --> G[HuggingFace Spaces Live Web App]
+    subgraph SOURCE["01 · DATA SOURCE & STORAGE"]
+        direction LR
+        A["USGS Earthquake Catalog<br/>2.864.890 Records · 527 MB"]
+        B["Polars<br/>Data Preprocessing"]
+        C[("Parquet Storage")]
+        A --> B --> C
+    end
+
+    subgraph ENGINE["02 · ANALYTICS ENGINE"]
+        direction LR
+        D["DuckDB<br/>Filtering & Aggregation"]
+        E["Polars<br/>Transformation"]
+        D --> E
+    end
+
+    subgraph APP["03 · APPLICATION LAYER"]
+        direction LR
+        F["Streamlit Cache<br/>st.cache_data"]
+        G["Streamlit Dashboard<br/>KPI & Interactive Filters"]
+        H["Plotly<br/>Charts, Maps & Tables"]
+        F --> G --> H
+    end
+
+    C --> D
+    E --> F
+    G -.->|Filter Parameters| F
+    F -.->|Cache Miss| D
+
+    subgraph DEPLOY["04 · DEPLOYMENT ENVIRONMENT"]
+        direction LR
+        I["Docker Container"] --> J["Hugging Face Spaces"]
+    end
+
+    APP -.->|Deployment| DEPLOY
+    J --> K(["End User"])
+
+    classDef source fill:#172e46,stroke:#60a5fa,color:#ffffff,stroke-width:1.5px
+    classDef engine fill:#3b2c19,stroke:#f59e0b,color:#ffffff,stroke-width:1.5px
+    classDef app fill:#16382e,stroke:#34d399,color:#ffffff,stroke-width:1.5px
+    classDef deploy fill:#302344,stroke:#a78bfa,color:#ffffff,stroke-width:1.5px
+    classDef user fill:#263445,stroke:#94a3b8,color:#ffffff,stroke-width:1.5px
+
+    class A,B,C source
+    class D,E engine
+    class F,G,H app
+    class I,J deploy
+    class K user
+
+    style SOURCE fill:#60a5fa08,stroke:#60a5fa,stroke-width:1px
+    style ENGINE fill:#f59e0b08,stroke:#f59e0b,stroke-width:1px
+    style APP fill:#34d39908,stroke:#34d399,stroke-width:1px
+    style DEPLOY fill:#a78bfa08,stroke:#a78bfa,stroke-width:1px
 ```
+
+### Penjelasan Aliran Informasi
+
+| Layer | Komponen | Fungsi |
+|-------|----------|--------|
+| Data Source & Storage | USGS, Polars, CSV, Parquet | Pengambilan, preprocessing, dan penyimpanan dataset |
+| Analytics Engine | DuckDB, Polars | Filtering, agregasi, transformasi, dan feature engineering |
+| Application Layer | Streamlit, Plotly | Caching, KPI, filter interaktif, dan visualisasi data |
+| Deployment Environment | Docker, Hugging Face Spaces | Pengemasan dan publikasi aplikasi dashboard |
+
+Dataset mentah dalam format CSV akan melalui tahap
+preprocessing menggunakan Polars sebelum disimpan dalam
+format Parquet.
+
+DuckDB digunakan untuk menjalankan query analitik
+berdasarkan parameter filter pengguna. Hasil query
+ditransformasikan menggunakan Polars dan disimpan melalui
+mekanisme caching Streamlit untuk mengurangi pemrosesan
+berulang.
+
+Hasil pengolahan disajikan dalam bentuk KPI, grafik, peta,
+dan tabel interaktif menggunakan Streamlit dan Plotly.
+
+Seluruh aplikasi dikemas menggunakan Docker dan
+direncanakan untuk deployment melalui Hugging Face Spaces
+agar dapat diakses oleh pengguna melalui web browser.
+
+### Penjelasan Aliran Informasi
+
+| Layer | Komponen | Fungsi |
+|-------|----------|--------|
+| Data Source & Storage | USGS, CSV, Parquet | Pengambilan dan penyimpanan dataset gempa bumi global |
+| Analytics Engine | DuckDB, Polars | Filtering, agregasi, transformasi, dan feature engineering |
+| Application Layer | Streamlit, Plotly | Caching, filter interaktif, dan visualisasi data |
+| Deployment | Docker, Hugging Face Spaces | Pengemasan dan publikasi aplikasi dashboard |
+
+Dataset mentah dalam format CSV akan melalui tahap
+preprocessing menggunakan Polars sebelum disimpan dalam
+format Parquet. DuckDB digunakan untuk menjalankan query
+analitik berdasarkan parameter filter pengguna.
+
+Hasil query ditransformasikan menggunakan Polars dan
+disimpan sementara melalui mekanisme caching Streamlit
+untuk mengurangi pemrosesan berulang. Hasil pengolahan
+kemudian disajikan melalui visualisasi Plotly pada dashboard
+interaktif yang dikemas menggunakan Docker dan direncanakan
+untuk deployment melalui Hugging Face Spaces.
 
 ---
 
@@ -131,12 +231,15 @@ Polars digunakan sebagai library data processing untuk melakukan transformasi da
 
 Operasi transformasi yang dilakukan menggunakan Polars meliputi:
 
-* **Data Cleaning:** Menghapus atau menangani records yang memiliki nilai kosong pada kolom penting seperti waktu, magnitudo, latitude, dan longitude.
-* **Feature Engineering Temporal:** Membuat fitur tambahan berupa tahun, bulan, hari, dan jam kejadian gempa untuk mendukung analisis temporal.
-* **Magnitude Classification:** Mengelompokkan kejadian gempa ke dalam kategori magnitudo, misalnya ringan, sedang, kuat, dan besar sesuai batas klasifikasi yang ditentukan dalam penelitian.
-* **Moving Average:** Menghitung rata-rata pergerakan jumlah kejadian gempa berdasarkan periode tertentu untuk membantu mengidentifikasi tren aktivitas seismik.
-* **Pivoting:** Mengubah struktur data menjadi format matriks atau tabel ringkasan untuk membandingkan aktivitas gempa berdasarkan wilayah, tahun, atau kategori magnitudo.
-* **Lazy Processing:** Menggunakan scan_parquet() agar transformasi dilakukan secara lazy dan dapat dioptimalkan sebelum data benar-benar dieksekusi.
+| No. | Operasi Polars |
+| --- | --- |
+| 1 | **Data Cleaning:** Menghapus atau menangani records yang memiliki nilai kosong pada kolom penting seperti waktu, magnitudo, latitude, dan longitude. |
+| 2 | **Feature Engineering Temporal:** Membuat fitur tambahan berupa tahun, bulan, hari, dan jam kejadian gempa untuk mendukung analisis temporal. |
+| 3 | **Regional Feature Engineering:** Membentuk atribut wilayah berdasarkan informasi lokasi pada kolom `place` atau pemetaan geografis menggunakan koordinat `latitude` dan `longitude`. |
+| 4 | **Magnitude Classification:** Mengelompokkan kejadian gempa ke dalam kategori magnitudo, misalnya ringan, sedang, kuat, dan besar sesuai batas klasifikasi yang ditentukan dalam penelitian. |
+| 5 | **Moving Average:** Menghitung rata-rata pergerakan jumlah kejadian gempa berdasarkan periode tertentu untuk membantu mengidentifikasi tren aktivitas seismik. |
+| 6 | **Pivoting:** Mengubah struktur data menjadi format matriks atau tabel ringkasan untuk membandingkan aktivitas gempa berdasarkan wilayah, tahun, atau kategori magnitudo. |
+| 7 | **Lazy Processing:** Menggunakan `scan_parquet()` agar transformasi dilakukan secara lazy dan dapat dioptimalkan sebelum data benar-benar dieksekusi. |
 
 Transformasi ini menghasilkan data yang lebih terstruktur dan siap digunakan untuk visualisasi tren waktu, distribusi magnitudo, serta pemetaan geografis di dalam dashboard.
 
@@ -150,11 +253,13 @@ Strategi optimasi memori diterapkan untuk menjaga dashboard tetap responsif saat
 4. **Menghindari penyimpanan dataset mentah pada Session State:** Dataset berukuran besar tidak akan disimpan secara langsung dalam `st.session_state`. Session State hanya digunakan untuk menyimpan informasi ringan seperti parameter filter, pilihan tab, atau konfigurasi tampilan.
 5. **Pembatasan Data untuk Visualisasi:** Data yang ditampilkan pada grafik atau tabel akan dibatasi sesuai kebutuhan agar proses rendering tidak membebani browser pengguna.
 
-Dengan caching tersebut, query yang menggunakan parameter tahun yang sama tidak perlu dieksekusi ulang selama hasilnya masih tersimpan di cache dan belum invalidasi.
+Dengan caching tersebut, query yang menggunakan kombinasi parameter filter yang sama tidak perlu dieksekusi ulang selama hasilnya masih tersimpan di cache dan belum mengalami invalidasi.
 
-- **Strategi pengelolaan memori pada depeloyment**
+- **Strategi pengelolaan memori pada deployment**
 
 Dashboard direncanakan untuk deployment melalui Hugging Face Spaces. Oleh karena itu, aplikasi dirancang agar tidak mengandalkan pemuatan dataset mentah ke RAM secara penuh. Batas memori deployment perlu disesuaikan dengan resource Space yang tersedia, dan penggunaan RAM akan dioptimalkan melalui query selektif, caching, serta penyimpanan berbasis file Parquet.
+
+Dashboard dirancang dengan mempertimbangkan batas memori 16 GB RAM sebagaimana tercantum dalam template tugas. Penggunaan memori dioptimalkan melalui query selektif, Parquet Storage, Polars Lazy API, dan Streamlit caching.
 
 | Strategi                      | Tujuan                                                  |
 | ----------------------------- | ------------------------------------------------------- |
@@ -172,18 +277,149 @@ Kombinasi DuckDB, Polars, Parquet, dan Streamlit caching dirancang untuk mencipt
 
 ## 5. Rencana Tampilan Dashboard (Wireframe & Fitur UI)
 
-Dashboard **Global Earthquake Analytics** dirancang dengan antarmuka yang interaktif, informatif, dan mudah digunakan untuk mengeksplorasi jutaan data kejadian gempa bumi global. Tampilan dashboard akan mengutamakan ringkasan metrik utama, filter dinamis, visualisasi temporal, analisis distribusi, peta geografis, serta tabel data detail.
+Dashboard **Global Earthquake Analytics** dirancang dengan
+antarmuka yang interaktif, informatif, dan mudah digunakan
+untuk mengeksplorasi jutaan data kejadian gempa bumi global.
 
-1. **Header & Key Metrics KPI:**
-   - 4 Kartu metrik ringkasan (Total data, rata-rata, rekor ekstrem, tren persentase).
-     Pada bagian header, dashboard menampilkan nama produk, deskripsi singkat, serta empat kartu metrik utama (*Key Performance Indicators/KPI*) untuk memberikan gambaran umum aktivitas gempa berdasarkan filter yang sedang diterapkan.
-2. **Filter Interaktif (Sidebar):**
-   - Pemilihan stasiun/wilayah, slider rentang tanggal, filter kategori.
-3. **Panel Visualisasi Utama:**
-   - **Tab 1 — Tren Temporal:** Line chart interaktif dengan range slider dan moving average.
-   - **Tab 2 — Analisis Distribusi & Anomali:** Box plot dan deteksi pencilan.
-   - **Tab 3 — Peta Wilayah / Spasial:** Choropleth map sebaran provinsi atau scatter map koordinat stasiun.
-   - **Tab 4 — Tabel Data Detail:** Tampilan cuplikan data terfilter dengan opsi download ringkasan CSV.
+Dashboard dikembangkan menggunakan Streamlit sebagai framework
+antarmuka pengguna dan Plotly sebagai library visualisasi
+interaktif. Tampilan dashboard mengutamakan ringkasan metrik
+utama, filter dinamis, analisis temporal, analisis distribusi,
+pemetaan geografis, serta eksplorasi data detail.
+
+### 5.1 Header & Key Metrics KPI
+
+Bagian header menampilkan nama produk, deskripsi singkat,
+serta empat kartu Key Performance Indicators (KPI) yang
+diperbarui secara dinamis berdasarkan filter pengguna.
+
+| KPI | Deskripsi |
+|-----|-----------|
+| Total Earthquakes | Jumlah kejadian gempa berdasarkan filter pengguna |
+| Average Magnitude | Rata-rata magnitudo kejadian gempa |
+| Maximum Magnitude | Magnitudo tertinggi yang tercatat |
+| Period Change (%) | Persentase perubahan jumlah kejadian gempa dibandingkan periode sebelumnya dengan durasi yang sama |
+
+Keempat metrik tersebut memberikan gambaran umum mengenai
+karakteristik dan perubahan aktivitas gempa bumi berdasarkan
+periode serta wilayah yang dipilih pengguna.
+
+### 5.2 Filter Interaktif (Sidebar)
+
+Sidebar menyediakan berbagai parameter filter yang memungkinkan
+pengguna melakukan eksplorasi data secara lebih spesifik.
+
+| Filter | Komponen UI | Fungsi |
+|--------|-------------|--------|
+| Date Range | Range Slider | Memilih rentang tanggal kejadian gempa |
+| Magnitude Range | Range Slider | Memilih rentang magnitudo gempa |
+| Depth Range | Range Slider | Memilih rentang kedalaman gempa |
+| Region | Multiselect | Memilih wilayah atau lokasi kejadian gempa |
+| Event Type | Multiselect | Memilih kategori kejadian seismik |
+| Magnitude Type | Multiselect | Memilih jenis pengukuran magnitudo |
+| Reset Filter | Button | Mengembalikan seluruh filter ke kondisi awal |
+
+Perubahan parameter filter akan memperbarui KPI, grafik,
+peta, dan tabel data secara dinamis melalui query DuckDB
+dan mekanisme caching Streamlit.
+
+### 5.3 Panel Visualisasi Utama
+
+Dashboard terdiri dari empat tab utama yang menyediakan
+berbagai pendekatan analisis aktivitas gempa bumi global.
+
+#### Tab 1 — Tren Temporal (Temporal Analysis)
+
+Tab ini digunakan untuk menganalisis perubahan aktivitas
+gempa berdasarkan dimensi waktu.
+
+- Line chart interaktif jumlah kejadian gempa per tahun
+  dan per bulan.
+- Range slider untuk mempersempit periode visualisasi.
+- Moving average untuk mengidentifikasi tren aktivitas
+  gempa dalam periode tertentu.
+- Bar chart perbandingan jumlah kejadian antarperiode.
+- Analisis persentase perubahan frekuensi kejadian gempa.
+
+#### Tab 2 — Analisis Distribusi & Anomali (Distribution & Anomaly Analysis)
+
+Tab ini digunakan untuk memahami karakteristik magnitudo,
+kedalaman, serta pencilan statistik pada dataset gempa bumi.
+
+- Histogram distribusi magnitudo gempa.
+- Histogram distribusi kedalaman gempa.
+- Box plot magnitudo dan kedalaman gempa.
+- Scatter plot hubungan magnitudo dan kedalaman.
+- Analisis kategori gempa dangkal, menengah, dan dalam.
+- Deteksi pencilan menggunakan metode Interquartile
+  Range (IQR).
+
+Pencilan yang teridentifikasi digunakan sebagai informasi
+eksplorasi statistik dan tidak secara langsung dianggap
+sebagai kesalahan data atau indikator bahaya gempa.
+
+#### Tab 3 — Peta Wilayah / Spasial (Spatial Analysis)
+
+Tab ini digunakan untuk menganalisis persebaran geografis
+dan konsentrasi aktivitas gempa bumi global.
+
+- Scatter map interaktif berdasarkan koordinat latitude
+  dan longitude episentrum gempa.
+- Warna atau ukuran marker berdasarkan magnitudo gempa.
+- Density map untuk menunjukkan konsentrasi kejadian gempa.
+- Bar chart Top 10 wilayah berdasarkan jumlah kejadian.
+- Tooltip interaktif yang menampilkan waktu kejadian,
+  lokasi, magnitudo, dan kedalaman gempa.
+- Fitur zoom dan pan untuk eksplorasi wilayah tertentu.
+
+#### Tab 4 — Tabel Data Detail (Data Explorer)
+
+Tab ini menyediakan akses terhadap data hasil pemrosesan
+dan filtering untuk mendukung eksplorasi lebih lanjut.
+
+- Tabel interaktif data kejadian gempa.
+- Pencarian berdasarkan lokasi kejadian.
+- Pengurutan berdasarkan waktu, magnitudo, dan kedalaman.
+- Pagination untuk membatasi jumlah data yang ditampilkan.
+- Download ringkasan data terfilter dalam format CSV.
+
+### 5.4 Rancangan Wireframe Dashboard
+
+Rancangan antarmuka Global Earthquake Analytics Dashboard
+disusun berdasarkan penempatan dan fungsi setiap komponen
+utama, meliputi header, sidebar filter, empat kartu KPI,
+navigasi tab, panel visualisasi, dan footer.
+
+| Area Dashboard | Komponen Utama |
+|----------------|----------------|
+| Header | Nama produk dan deskripsi dashboard |
+| Sidebar | Filter tanggal, magnitudo, kedalaman, wilayah, dan kategori |
+| KPI Section | Total Earthquakes, Average Magnitude, Maximum Magnitude, Period Change |
+| Tab 1 | Line chart, range slider, moving average |
+| Tab 2 | Histogram, box plot, scatter plot, deteksi pencilan |
+| Tab 3 | Scatter map, density map, Top 10 wilayah |
+| Tab 4 | Tabel interaktif, pagination, download CSV |
+| Footer | Informasi sumber dataset dan teknologi yang digunakan |
+
+Rancangan tersebut digunakan sebagai acuan pengembangan
+antarmuka dashboard menggunakan Streamlit dan Plotly
+pada tahap implementasi selanjutnya. Tampilan dapat
+disesuaikan berdasarkan kebutuhan pengguna dan hasil
+pengujian sistem.
+
+### 5.5 Strategi Interaktivitas Dashboard
+
+Dashboard menerapkan query-based data loading dan caching
+untuk menjaga performa ketika pengguna mengubah parameter
+filter atau melakukan eksplorasi data.
+
+Data yang ditampilkan pada grafik merupakan hasil agregasi
+atau sampel terbatas, sehingga jutaan records tidak dimuat
+secara langsung ke browser pengguna.
+
+Pendekatan tersebut bertujuan menghasilkan dashboard yang
+responsif, efisien, informatif, dan mampu menangani dataset
+gempa bumi berskala besar pada Hugging Face Spaces.
 
 ---
 
