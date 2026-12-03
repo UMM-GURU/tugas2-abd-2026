@@ -1,9 +1,8 @@
 # Identitas Kelompok
 
-Nama Kelompok: [Nama Kelompok]
+Nama Kelompok: Import Victory
 
 | No | Nama Lengkap | NIM | Akun GitHub |
 |:--:|--------------|-----|-------------|
-| 1 | NamaDepan NamaBelakang | 200510370311000 | @username1 |
-| 2 | NamaDepan NamaBelakang | 200510370311000 | @username2 |
-| 3 | NamaDepan NamaBelakang | 200510370311000 | @username3 |
+| 1 | Reihandany Cahya Mardika | 202310370311083 | @reihandany |
+| 2 | M. Ramadhan Titan Dwi Cahya | 202310370311068 | @MRamadhan000 |
