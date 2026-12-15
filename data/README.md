@@ -6,23 +6,48 @@ Folder ini digunakan untuk menempatkan dataset yang dipakai dalam dashboard anal
 
 ---
 
+> **Data teks:** boleh jika setiap baris memiliki kolom waktu dan kategori/wilayah. Hasil NLP disimpan sebagai kolom baru dalam Parquet (lihat README utama, bagian Jenis Data).
+
 ## Informasi Dataset Kelompok
 
-- **Nama Dataset:** [Isi nama dataset]
-- **Sumber Data:** [Tautan sumber resmi / URL portal]
-- **Ukuran File Mentah:** [Ukuran dalam MB / GB]
-- **Jumlah Baris:** [Jumlah baris data, minimal >500 MB atau >1 Juta Baris]
-- **Format File:** [CSV / Parquet]
+- **Nama Dataset:** Indonesian News Datasets (`iqballx/indonesian_news_datasets`)
+- **Sumber Data:** https://huggingface.co/datasets/iqballx/indonesian_news_datasets/blob/main/data.csv
+- **Ukuran File Mentah:** 738 MB (`data.csv`, bagian dari repositori dataset total 1,99 GB)
+- **Jumlah Baris:** ~212.000+ artikel berita (memenuhi syarat skala besar karena ukuran file mentah >500 MB)
+- **Format File:** CSV (`data.csv`) dikonversi menjadi Parquet terkompresi (`data/indonesian_news_clean.parquet`)
 
 ---
 
 ## Instruksi Pengunduhan & Penyiapan Data
 
-Tuliskan perintah atau script untuk mengunduh dataset secara otomatis:
+Gunakan perintah berikut untuk mengunduh file `data.csv` secara otomatis dan mengonversinya menjadi file Parquet bersih (mengecualikan kolom berat `embedding` dan `image`, serta menambahkan kolom fitur ekstraksi baru `kanal` dan `jumlah_kata` untuk analisis di Streamlit):
 
 ```bash
-# Contoh pengunduhan menggunakan curl / wget:
-# curl -L -o data/dataset_mentah.parquet https://url-sumber-data.com/data.parquet
+# 1. Unduh dataset mentah data.csv (738 MB) dari HuggingFace
+curl -L -o data/data.csv "[https://huggingface.co/datasets/iqballx/indonesian_news_datasets/resolve/main/data.csv](https://huggingface.co/datasets/iqballx/indonesian_news_datasets/resolve/main/data.csv)"
+
+# 2. Konversi CSV ke Parquet terkompresi + ekstraksi fitur teks menggunakan DuckDB
+python -c "
+import duckdb
+duckdb.sql('''
+    COPY (
+        SELECT
+            CAST(id AS BIGINT) AS id,
+            TRIM(source) AS source,
+            title,
+            url,
+            COALESCE(NULLIF(regexp_extract(url, 'https?://([^./]+)\.', 1), ''), 'umum') AS kanal,
+            content,
+            summary,
+            TRY_CAST(date AS TIMESTAMP) AS date,
+            TRY_CAST(created_at AS TIMESTAMP) AS created_at,
+            TRY_CAST(updated_at AS TIMESTAMP) AS updated_at,
+            array_length(string_split(TRIM(COALESCE(content, '')), ' ')) AS jumlah_kata
+        FROM read_csv_auto('data/data.csv', ignore_errors=true)
+        WHERE title IS NOT NULL
+    ) TO 'data/indonesian_news_clean.parquet' (FORMAT PARQUET, COMPRESSION ZSTD);
+''')
+"
 ```
 
 ---
@@ -31,7 +56,14 @@ Tuliskan perintah atau script untuk mengunduh dataset secara otomatis:
 
 | Nama Kolom | Tipe Data | Deskripsi Makna Bisnis |
 |------------|:---------:|------------------------|
-| `timestamp` | Datetime | Waktu pencatatan observasi |
-| `wilayah` | Utf8 | Nama provinsi / kota / stasiun |
-| `kategori` | Utf8 | Pengelompokan jenis data |
-| `nilai_metrik` | Float64 | Angka pengukuran utama |
+| `id` | Int64 | Identitas unik setiap artikel berita |
+| `source` | Utf8 | Nama portal media penerbit berita (kategori sumber media) |
+| `title` | Utf8 | Judul artikel berita |
+| `url` | Utf8 | Tautan sumber artikel asli |
+| `kanal` | Utf8 | Kategori rubrik/kanal berita hasil ekstraksi subdomain URL (misal: `nasional`, `bisnis`, `tekno`) |
+| `content` | Utf8 | Teks lengkap isi artikel berita |
+| `summary` | Utf8 | Ringkasan isi berita |
+| `date` | Datetime | Tanggal dan waktu publikasi artikel |
+| `created_at` | Datetime | Waktu pencatatan data pertama kali |
+| `updated_at` | Datetime | Waktu pembaruan terakhir data |
+| `jumlah_kata` | Int64 | Jumlah kata dalam isi artikel hasil ekstraksi fitur teks |
