@@ -134,18 +134,41 @@ def get_koneksi() -> duckdb.DuckDBPyConnection:
     return con
 
 
+def _ke_polars(cur: duckdb.DuckDBPyConnection) -> pl.DataFrame:
+    """Mengambil hasil kueri sebagai Polars DataFrame lewat Apache Arrow (format kolom).
+
+    Arrow jauh lebih cepat daripada fetchall() untuk hasil besar (puluhan ribu baris),
+    karena data tidak diubah menjadi objek Python satu per satu. Nama metodenya berbeda
+    antar versi DuckDB, jadi dicoba satu per satu.
+    """
+    for nama in ("to_arrow_table", "fetch_arrow_table", "arrow"):
+        metode = getattr(cur, nama, None)
+        if metode is None:
+            continue
+        hasil = metode()
+        if hasattr(hasil, "read_all"):  # sebagian versi mengembalikan RecordBatchReader
+            hasil = hasil.read_all()
+        return pl.from_arrow(hasil)
+    raise AttributeError("Metode Arrow tidak tersedia di versi DuckDB ini")
+
+
 def _jalankan(sql: str, params: Optional[list[Any]] = None) -> pl.DataFrame:
     """Menjalankan SQL dan mengembalikan Polars DataFrame.
 
     Setiap pemanggilan memakai cursor sendiri karena Streamlit menjalankan tiap
-    pengguna di thread terpisah. Tidak memakai .pl() karena tidak tersedia di
-    semua versi DuckDB.
+    pengguna di thread terpisah. Hasil diambil lewat Arrow; jika gagal, kueri
+    dijalankan ulang dan hasilnya diambil dengan fetchall() sebagai cadangan.
+    (Tidak memakai .pl() karena tidak tersedia di semua versi DuckDB.)
     """
     cur = get_koneksi().cursor()
     try:
         cur.execute(sql, params or [])
-        nama_kolom = [d[0] for d in cur.description]
-        return pl.DataFrame(cur.fetchall(), schema=nama_kolom, orient="row")
+        try:
+            return _ke_polars(cur)
+        except Exception:
+            cur.execute(sql, params or [])
+            nama_kolom = [d[0] for d in cur.description]
+            return pl.DataFrame(cur.fetchall(), schema=nama_kolom, orient="row")
     finally:
         cur.close()
 
