@@ -1,90 +1,182 @@
-# Dokumen Arsitektur & Pitch Proposal Produk Data (Phase 1)
+# Architecture Document — NUSA DATA
 
-**Mata Kuliah:** Analisis Big Data  
-**Target Check-in:** Pertemuan 10 (Diumumkan Pertemuan 8, repositori dibagikan Pertemuan 9)  
-**Nama Tim:** [Tuliskan Nama Tim]  
-**Topik / Judul Produk Data:** [Contoh: Dashboard Pemantauan Cuaca Ekstrem dan Kualitas Udara Indonesia]  
+## 1. Identitas Produk Data
 
----
+- **Nama Produk:** NUSA DATA — Indonesia Population Analytics Dashboard
+- **Nama Kelompok:** NUSA DATA Team
+- **Topik:** Analisis Distribusi dan Perubahan Populasi Indonesia Berbasis Data Spasial WorldPop
+- **Sumber Dataset:** WorldPop, University of Southampton
+- **Periode Data:** 2010, 2015, dan 2020
 
-## 1. Problem Statement & Sasaran Pengguna (The Pitch)
+## 2. Deskripsi Arsitektur
 
-### 1.1 Latar Belakang Masalah
-*Jelaskan permasalahan nyata atau kebutuhan analisis yang ingin diselesaikan melalui dashboard analitik ini. Mengapa data besar ini perlu disajikan secara interaktif?*
+NUSA DATA merupakan produk analitik Big Data yang mengolah data populasi Indonesia dari raster WorldPop beresolusi sekitar 100 meter.
 
-### 1.2 Target Pengguna (Target Audience)
-*Siapa pengguna utama produk data ini? (Misal: analis meteorologi BMKG, pemangku kebijakan bencana daerah, pelaku logistik maritim, atau masyarakat umum).*
+Setiap raster memiliki lebih dari satu miliar sel. Oleh karena itu, pemrosesan dilakukan secara bertahap menggunakan Rasterio windowed processing agar tidak membutuhkan seluruh data dalam memori.
 
-### 1.3 Nilai Tambah & Wawasan Utama
-*Wawasan atau keputusan apa yang bisa diambil oleh pengguna setelah berinteraksi dengan dashboard ini?*
+Hasil pengolahan diagregasi berdasarkan grid spasial 0,25 derajat dan disimpan dalam format Parquet untuk analisis lebih lanjut.
 
----
-
-## 2. Sumber Dataset & Skala Data
-
-| Parameter | Keterangan |
-|-----------|------------|
-| **Nama Dataset** | [Nama Dataset, misal: BMKG Open Data / Satu Data Indonesia / E-Commerce] |
-| **Sumber Resmi** | [Tautan URL portal data] |
-| **Format Awal** | [CSV / Parquet / JSON API] |
-| **Ukuran Data** | [Minimal >500 MB atau >1 Juta Baris] |
-| **Dimensi Waktu / Temporal** | [Rentang tanggal data, misal: 2024–2026, frekuensi per menit/jam] |
-| **Fitur / Kolom Kunci** | [Sebutkan kolom-kolom analitik penting] |
-
----
-
-## 3. Diagram Arsitektur Data & Aliran Informasi
-
-Gambarkan alur bagaimana data mengalir dari disk mentah hingga ke antarmuka pengguna:
+## 3. Diagram Arsitektur Data dan Aliran Informasi
 
 ```mermaid
 flowchart TD
-    A[Dataset Mentah >1M Baris Parquet/CSV] --> B[DuckDB In-Process Analytics Engine]
-    B -->|Filter & Agregasi Cepat| C[Polars LazyFrame Transformation]
-    C -->|Hasil Ringkas Terstruktur| D[Streamlit Caching Layer @st.cache_data]
-    D --> E[Interactive UI Controls: Sidebar Widgets & Date Pickers]
-    E --> F[Plotly Express / Altair Charts]
-    F --> G[Streamlit Community Cloud Live Web App]
-    H[HuggingFace Datasets: Parquet hasil olahan] -.->|read_parquet hf://| B
+    A["WorldPop GeoTIFF<br/>2010, 2015, 2020"]
+    B["Rasterio<br/>Windowed Processing"]
+    C["Data Cleaning<br/>NoData Validation"]
+    D["Spatial Aggregation<br/>Grid 0.25 Degree"]
+    E["Parquet Dataset"]
+    F["Hugging Face Datasets<br/>Parquet Storage"]
+    G["DuckDB<br/>SQL Analytics"]
+    H["Polars<br/>Data Transformation"]
+    I["Streamlit Cache<br/>st.cache_data"]
+    J["Streamlit Dashboard"]
+    K["Plotly<br/>Charts and Maps"]
+    L["Streamlit Community Cloud<br/>Deployment"]
+
+    A --> B --> C --> D --> E
+    E --> F --> G --> H --> I --> J --> K --> L
 ```
 
----
+### Penjelasan Alur
 
-## 4. Rencana Pemrosesan Data & Strategi Caching
+1. WorldPop GeoTIFF menjadi sumber data populasi.
+2. Rasterio membaca metadata dan nilai raster menggunakan windowed processing.
+3. Data dibersihkan dari nilai NoData dan nilai tidak valid.
+4. Data diagregasi berdasarkan grid spasial 0,25 derajat.
+5. Hasil preprocessing disimpan dalam format Parquet.
+6. Dataset Parquet disimpan di Hugging Face Datasets.
+7. DuckDB menjalankan kueri SQL untuk analisis data.
+8. Polars melakukan transformasi dan perhitungan metrik.
+9. Streamlit caching mengurangi pengulangan proses kueri.
+10. Streamlit menampilkan dashboard interaktif.
+11. Plotly menyajikan grafik dan visualisasi peta.
+12. Aplikasi di-deploy melalui Streamlit Community Cloud.
 
-### 4.1 Peran DuckDB (SQL Engine)
-- Bagaimana data dibaca? (Contoh: pembacaan langsung direktori file Parquet berpartisi temporal).
-- Operasi analitik berat apa yang didelegasikan ke DuckDB? (Contoh: `SUMMARIZE`, window function running total, agregasi bulanan/wilayah).
+## 4. Rencana Pemrosesan Data dan Strategi Caching
 
-### 4.2 Peran Polars (Transformasi Data)
-- Operasi apa yang dilakukan di Polars? (Contoh: pembuatan fitur lag, moving average, dekomposisi temporal, atau pivoting).
+### 4.1 Peran DuckDB
 
-### 4.3 Strategi Optimasi Memori & Caching Streamlit
-- Bagaimana mencegah aplikasi reload lambat saat pengguna mengubah filter? (Gunakan `@st.cache_data` pada fungsi kueri berat).
-- Streamlit Community Cloud gratis hanya menyediakan memori sekitar 1 GB untuk satu aplikasi. Jangan memuat dataset mentah 1 juta baris ke memori Streamlit; simpan Parquet hasil olahan di HuggingFace Datasets dan biarkan DuckDB mengirim hasil ringkas saja.
+DuckDB digunakan sebagai mesin analitik SQL untuk membaca dan mengolah dataset Parquet.
 
----
+Operasi analitik meliputi:
+- Menghitung total estimasi populasi.
+- Membandingkan populasi berdasarkan tahun.
+- Mengurutkan grid berdasarkan jumlah populasi.
+- Menghitung ringkasan statistik.
+- Mengidentifikasi grid dengan nilai populasi yang tidak biasa.
 
-## 5. Rencana Tampilan Dashboard (Wireframe & Fitur UI)
+### 4.2 Peran Polars
 
-1. **Header & Key Metrics KPI:**
-   - 4 Kartu metrik ringkasan (Total data, rata-rata, rekor ekstrem, tren persentase).
-2. **Filter Interaktif (Sidebar):**
-   - Pemilihan stasiun/wilayah, slider rentang tanggal, filter kategori.
-3. **Panel Visualisasi Utama:**
-   - **Tab 1 — Tren Temporal:** Line chart interaktif dengan range slider dan moving average.
-   - **Tab 2 — Analisis Distribusi & Anomali:** Box plot dan deteksi pencilan.
-   - **Tab 3 — Peta Wilayah / Spasial:** Choropleth map sebaran provinsi atau scatter map koordinat stasiun.
-   - **Tab 4 — Tabel Data Detail:** Tampilan cuplikan data terfilter dengan opsi download ringkasan CSV.
+Polars digunakan untuk transformasi data dan perhitungan statistik.
 
----
+Operasi yang dilakukan meliputi:
+- Transformasi hasil kueri.
+- Perhitungan moving average.
+- Pengolahan ringkasan statistik.
+- Deteksi anomali menggunakan metode IQR.
 
-## 6. Pembagian Tugas & Tanggung Jawab Anggota Tim
+### 4.3 Strategi Optimasi Memori dan Caching
 
-Setiap anggota memegang satu peran, dan nilai perorangan dihitung dari rubrik peran tersebut (lihat bagian **Penilaian** di `README.md`).
+Strategi yang digunakan:
 
-| Anggota Tim | Peran | Tanggung Jawab Utama di Phase 1 - 4 |
-|-------------|-------|-------------------------------------|
-| Mahasiswa 1 | Data Backend | Pengunduhan dan pembersihan data, Parquet di HuggingFace Datasets, `src/queries.py`, test di `tests/` |
-| Mahasiswa 2 | Aplikasi Frontend | `app.py`: filter, visualisasi Plotly, caching, narasi insight |
-| Mahasiswa 3 | Repo & Deploy Maintainer | Branch protection dan review PR, GitHub Actions, Dockerfile, deploy ke Streamlit Community Cloud, README |
+1. Menggunakan Rasterio windowed processing untuk membaca raster per bagian.
+2. Menghindari pemuatan seluruh raster ke RAM.
+3. Menyimpan hasil preprocessing dalam Parquet.
+4. Menggunakan DuckDB untuk analisis data.
+5. Menggunakan Polars untuk transformasi data.
+6. Menggunakan `@st.cache_data` untuk menyimpan hasil kueri.
+7. Membatasi jumlah data yang dikirim ke komponen visualisasi.
+8. Menghindari penyimpanan dataset mentah dalam Streamlit session state.
+
+## 5. Rencana Tampilan Dashboard
+
+Dashboard NUSA DATA dirancang dengan tampilan modern, informatif, dan mudah digunakan.
+
+### 5.1 Header dan KPI Metrics
+
+Empat indikator utama:
+1. Total Estimasi Populasi.
+2. Jumlah Grid yang Dianalisis.
+3. Grid dengan Populasi Tertinggi.
+4. Perubahan Estimasi Populasi.
+
+### 5.2 Sidebar Filter
+
+Fitur filter meliputi:
+- Pemilihan tahun pengamatan.
+- Pemilihan grid spasial.
+- Pemilihan rentang populasi.
+- Pemilihan jenis analisis.
+
+### 5.3 Tab 1 — Population Overview
+
+Menampilkan:
+- Ringkasan estimasi populasi.
+- Perbandingan populasi antarperiode.
+- Ranking grid.
+- Grafik distribusi populasi.
+
+### 5.4 Tab 2 — Temporal Analysis
+
+Menampilkan:
+- Perbandingan estimasi populasi 2010, 2015, dan 2020.
+- Grafik perubahan populasi.
+- Persentase pertumbuhan.
+- Analisis tren antarperiode.
+
+### 5.5 Tab 3 — Spatial Analysis
+
+Menampilkan:
+- Peta distribusi populasi.
+- Peta kepadatan populasi berdasarkan grid.
+- Perbandingan distribusi antarperiode.
+- Informasi grid berdasarkan hasil agregasi spasial.
+
+### 5.6 Tab 4 — Data Explorer
+
+Menampilkan:
+- Tabel hasil pengolahan.
+- Filter data.
+- Eksplorasi data.
+- Download hasil analisis dalam format CSV.
+
+## 6. Pembagian Tugas dan Tanggung Jawab
+
+| Anggota | Peran | Tanggung Jawab |
+|---|---|---|
+| Syifa Satrio Adji | Data Backend + Repo & Deploy Maintainer | Pipeline data, pengolahan Parquet, DuckDB, Polars, pengujian, integrasi repository, GitHub Actions, dan deployment |
+| Viko Novandini | Aplikasi Frontend | Pengujian tampilan dashboard, pemeriksaan UI, dan dokumentasi demo |
+
+## 7. Teknologi yang Digunakan
+
+| Teknologi | Fungsi |
+|---|---|
+| Python | Bahasa pemrograman utama |
+| Rasterio | Pembacaan dan pengolahan raster |
+| NumPy | Operasi numerik raster |
+| DuckDB | Analisis data menggunakan SQL |
+| Polars | Transformasi data |
+| PyArrow | Penyimpanan dan pembacaan Parquet |
+| Hugging Face Datasets | Penyimpanan dataset Parquet |
+| Streamlit | Dashboard interaktif |
+| Plotly | Visualisasi grafik dan peta |
+| Docker | Containerization dan pengujian lokal |
+| GitHub Actions | Otomatisasi CI/CD |
+| Streamlit Community Cloud | Hosting dashboard |
+
+## 8. Target Pengembangan
+
+| Fase | Target |
+|---|---|
+| Phase 1 | Proposal, identitas, dan arsitektur |
+| Phase 2 | Pipeline data, DuckDB, Polars, dan Parquet |
+| Phase 3 | Dashboard Streamlit dan visualisasi |
+| Final Release | Pengujian, deployment, dokumentasi, dan video demo |
+
+## 9. Kesimpulan
+
+NUSA DATA merupakan produk analitik Big Data yang dikembangkan untuk membantu eksplorasi distribusi dan perubahan populasi Indonesia menggunakan dataset WorldPop.
+
+Dengan memanfaatkan Rasterio, DuckDB, Polars, Streamlit, dan Plotly, proyek ini mengintegrasikan pengolahan data berskala besar dengan visualisasi interaktif.
+
+Produk ini diharapkan mampu memberikan informasi estimasi populasi yang lebih mudah dipahami serta menjadi contoh penerapan teknologi Big Data dalam analisis kependudukan.

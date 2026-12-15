@@ -1,11 +1,14 @@
 # Identitas Kelompok
 
-Nama Kelompok: [Nama Kelompok]
+**Nama Kelompok:** NUSA DATA Team
 
 | No | Nama Lengkap | NIM | Akun GitHub | Peran |
 |:--:|--------------|-----|-------------|-------|
-| 1 | NamaDepan NamaBelakang | 200510370311000 | @username1 | Data Backend |
-| 2 | NamaDepan NamaBelakang | 200510370311000 | @username2 | Aplikasi Frontend |
-| 3 | NamaDepan NamaBelakang | 200510370311000 | @username3 | Repo & Deploy Maintainer |
+| 1 | Syifa Satrio Adji | 202310370311294 | @SYIFASATRIO | Data Backend + Repo & Deploy Maintainer |
+| 2 | Viko Novandini | 202310370311256 | @vikonovandini1 | Aplikasi Frontend |
 
-Peran menentukan rubrik penilaian perorangan (lihat bagian **Penilaian** di `README.md`). Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**, tuliskan kedua perannya, misalnya `Data Backend + Maintainer`.
+**Nama Produk Data:** NUSA DATA — Indonesia Population Analytics Dashboard
+
+**Mata Kuliah:** Analisis Big Data
+
+**Program Studi:** Teknik Informatika

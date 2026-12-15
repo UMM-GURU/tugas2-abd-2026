@@ -1,155 +1,219 @@
-from typing import List, Optional
+from pathlib import Path
+
 import duckdb
 import polars as pl
 
 
-def _execute_to_polars(con: duckdb.DuckDBPyConnection, sql: str) -> pl.DataFrame:
-    """Helper konversi kueri SQL DuckDB ke Polars DataFrame yang kompatibel lintas versi DuckDB."""
+DATA_FILE = (
+    Path(__file__).resolve().parents[1]
+    / "data"
+    / "processed"
+    / "population_grid.parquet"
+)
+
+
+HF_DATA_URL = (
+    "hf://datasets/SYIFASATRIO/"
+    "nusa-data-population-indonesia/population_grid.parquet"
+)
+
+
+def _execute_to_polars(query, params=None):
+    con = duckdb.connect(database=":memory:")
+
     try:
-        return con.sql(sql).pl()
-    except (AttributeError, Exception):
-        return pl.from_arrow(con.execute(sql).arrow())
+        if DATA_FILE.exists():
+            data_source = str(DATA_FILE)
+        else:
+            con.execute("INSTALL httpfs")
+            con.execute("LOAD httpfs")
+            data_source = HF_DATA_URL
 
+        safe_source = data_source.replace("'", "''")
 
-def query_ringkasan_wilayah(con: duckdb.DuckDBPyConnection, table_name: str = "transaksi") -> pl.DataFrame:
-    """Melakukan agregasi metrik data berdasarkan wilayah menggunakan DuckDB in-process.
-
-    Args:
-        con: Koneksi database DuckDB aktif.
-        table_name: Nama tabel atau path file Parquet.
-
-    Returns:
-        pl.DataFrame: DataFrame Polars berisi ringkasan agregasi per wilayah.
-    """
-    sql = f"""
-        SELECT
-            wilayah,
-            COUNT(*) AS total_transaksi,
-            ROUND(AVG(nilai_metrik), 2) AS rata_rata_metrik,
-            ROUND(MIN(nilai_metrik), 2) AS nilai_minimum,
-            ROUND(MAX(nilai_metrik), 2) AS nilai_maksimum,
-            ROUND(SUM(nilai_metrik), 2) AS total_metrik
-        FROM {table_name}
-        GROUP BY wilayah
-        ORDER BY total_transaksi DESC;
-    """
-    return _execute_to_polars(con, sql)
-
-
-def query_agregasi_temporal(
-    con: duckdb.DuckDBPyConnection,
-    table_name: str = "transaksi",
-    time_col: str = "tanggal",
-    interval: str = "1 DAY"
-) -> pl.DataFrame:
-    """Melakukan windowing agregasi waktu menggunakan DuckDB.
-
-    Args:
-        con: Koneksi DuckDB aktif.
-        table_name: Nama tabel atau file Parquet.
-        time_col: Nama kolom bertipe tanggal/waktu.
-        interval: Interval truncating waktu (misal '1 DAY', '1 MONTH').
-
-    Returns:
-        pl.DataFrame: Deret waktu hasil agregasi.
-    """
-    sql = f"""
-        SELECT
-            date_trunc('{interval.split()[-1].lower()}', {time_col}) AS periode_waktu,
-            COUNT(*) AS volume,
-            ROUND(AVG(nilai_metrik), 2) AS rata_nilai,
-            ROUND(SUM(nilai_metrik), 2) AS total_nilai
-        FROM {table_name}
-        GROUP BY 1
-        ORDER BY 1 ASC;
-    """
-    return _execute_to_polars(con, sql)
-
-
-def query_distribusi_kategori(con: duckdb.DuckDBPyConnection, table_name: str = "transaksi") -> pl.DataFrame:
-    """Menghitung sebaran frekuensi dan kontribusi persentase per kategori data."""
-    sql = f"""
-        WITH hitung_total AS (
-            SELECT COUNT(*) AS grand_total FROM {table_name}
+        con.execute(
+            f"CREATE VIEW population_grid AS "
+            f"SELECT * FROM read_parquet('{safe_source}')"
         )
+
+        result = con.sql(query, params=params or []).to_arrow_table()
+        return pl.from_arrow(result)
+
+    finally:
+        con.close()
+
+def query_ringkasan_tahunan():
+    """Ringkasan estimasi populasi untuk setiap tahun."""
+
+    query = """
         SELECT
-            t.kategori,
-            COUNT(*) AS jumlah_item,
-            ROUND(COUNT(*) * 100.0 / h.grand_total, 2) AS persentase_kontribusi,
-            ROUND(AVG(t.nilai_metrik), 2) AS rata_rata
-        FROM {table_name} t, hitung_total h
-        GROUP BY t.kategori, h.grand_total
-        ORDER BY jumlah_item DESC;
+            year,
+            COUNT(*) AS jumlah_grid,
+            SUM(population_sum) AS total_populasi,
+            AVG(population_mean) AS rata_rata_grid,
+            AVG(pixel_count) AS rata_rata_piksel
+        FROM population_grid
+        GROUP BY year
+        ORDER BY year
     """
-    return _execute_to_polars(con, sql)
+
+    return _execute_to_polars(query)
 
 
-def query_top_n(
-    con: duckdb.DuckDBPyConnection,
-    table_name: str = "transaksi",
-    group_col: str = "wilayah",
-    metric_col: str = "nilai_metrik",
-    n: int = 10
-) -> pl.DataFrame:
-    """Mengambil Top-N grup berdasarkan jumlah agregat tertentu."""
-    sql = f"""
+def query_kpi(year=2020):
+    """Menghitung KPI untuk tahun terpilih."""
+
+    query = """
         SELECT
-            {group_col},
-            COUNT(*) AS total_frekuensi,
-            ROUND(SUM({metric_col}), 2) AS akumulasi_metrik
-        FROM {table_name}
-        GROUP BY {group_col}
-        ORDER BY akumulasi_metrik DESC
-        LIMIT {n};
+            COUNT(*) AS jumlah_grid,
+            SUM(population_sum) AS total_populasi,
+            AVG(population_sum) AS rata_rata_populasi_grid,
+            MAX(population_sum) AS populasi_grid_tertinggi
+        FROM population_grid
+        WHERE year = ?
     """
-    return _execute_to_polars(con, sql)
+
+    return _execute_to_polars(query, [year])
 
 
+def query_grid(year=2020):
+    """Mengambil seluruh data grid untuk tahun terpilih."""
 
-def hitung_moving_average_polars(
-    df: pl.DataFrame,
-    col_name: str = "rata_nilai",
-    window_size: int = 7
-) -> pl.DataFrame:
-    """Menghitung rata-rata bergerak (moving average) menggunakan Polars Expressions.
-
-    Args:
-        df: DataFrame input dengan kolom terurut.
-        col_name: Nama kolom numerik target.
-        window_size: Ukuran jendela geser (misal 7 hari).
-
-    Returns:
-        pl.DataFrame: DataFrame dengan kolom baru berisi nilai moving average.
+    query = """
+        SELECT
+            year,
+            grid_row,
+            grid_col,
+            longitude,
+            latitude,
+            population_sum,
+            pixel_count,
+            population_mean
+        FROM population_grid
+        WHERE year = ?
+        ORDER BY population_sum DESC
     """
-    return df.with_columns(
-        pl.col(col_name)
-        .rolling_mean(window_size=window_size)
-        .round(2)
-        .alias(f"ma_{window_size}d")
+
+    return _execute_to_polars(query, [year])
+
+
+def query_top_grid(year=2020, limit=10):
+    """Mengambil grid dengan estimasi populasi tertinggi."""
+
+    query = """
+        SELECT
+            year,
+            longitude,
+            latitude,
+            population_sum,
+            population_mean,
+            pixel_count
+        FROM population_grid
+        WHERE year = ?
+        ORDER BY population_sum DESC
+        LIMIT ?
+    """
+
+    return _execute_to_polars(query, [year, limit])
+
+
+def query_distribusi(year=2020):
+    """Mengelompokkan grid berdasarkan estimasi populasi."""
+
+    query = """
+        SELECT
+            CASE
+                WHEN population_sum < 1 THEN '< 1'
+                WHEN population_sum < 10 THEN '1 - 10'
+                WHEN population_sum < 100 THEN '10 - 100'
+                ELSE '>= 100'
+            END AS kategori,
+            COUNT(*) AS jumlah_grid,
+            SUM(population_sum) AS total_populasi
+        FROM population_grid
+        WHERE year = ?
+        GROUP BY kategori
+        ORDER BY
+            CASE kategori
+                WHEN '< 1' THEN 1
+                WHEN '1 - 10' THEN 2
+                WHEN '10 - 100' THEN 3
+                ELSE 4
+            END
+    """
+
+    return _execute_to_polars(query, [year])
+
+
+def hitung_moving_average_polars(df, window_size=2):
+    """Menghitung moving average dari ringkasan tahunan."""
+
+    return (
+        df.sort("year")
+        .with_columns(
+            pl.col("total_populasi")
+            .rolling_mean(window_size=window_size)
+            .alias("moving_average")
+        )
     )
 
 
-def deteksi_anomali_iqr_polars(
-    df: pl.DataFrame,
-    col_name: str = "nilai_metrik",
-    multiplier: float = 1.5
-) -> pl.DataFrame:
-    """Mendeteksi data pencilan (outlier) menggunakan metode Interquartile Range (IQR) di Polars.
+def deteksi_anomali_iqr_polars(df):
+    """Mendeteksi grid ekstrem berdasarkan metode IQR."""
 
-    Args:
-        df: DataFrame input.
-        col_name: Nama kolom numerik.
-        multiplier: Faktor pengali IQR (default 1.5).
+    if df.is_empty():
+        return df
 
-    Returns:
-        pl.DataFrame: DataFrame dengan kolom boolean 'is_outlier'.
-    """
-    q1 = df[col_name].quantile(0.25)
-    q3 = df[col_name].quantile(0.75)
+    q1 = df.select(
+        pl.col("population_sum").quantile(0.25)
+    ).item()
+
+    q3 = df.select(
+        pl.col("population_sum").quantile(0.75)
+    ).item()
+
     iqr = q3 - q1
-    lower_bound = q1 - (multiplier * iqr)
-    upper_bound = q3 + (multiplier * iqr)
+    batas_bawah = q1 - 1.5 * iqr
+    batas_atas = q3 + 1.5 * iqr
 
-    return df.with_columns(
-        ((pl.col(col_name) < lower_bound) | (pl.col(col_name) > upper_bound)).alias("is_outlier")
+    return df.filter(
+        (pl.col("population_sum") < batas_bawah)
+        | (pl.col("population_sum") > batas_atas)
     )
+
+
+# DEMO NUSA DATA
+if __name__ == "__main__":
+    print("\\n" + "=" * 65)
+    print("NUSA DATA - DEMO ANALISIS POPULASI INDONESIA")
+    print("=" * 65)
+
+    print("\\n[1] RINGKASAN POPULASI TAHUNAN")
+    tahunan = query_ringkasan_tahunan()
+    print(tahunan)
+
+    print("\\n[2] KPI POPULASI TAHUN 2020")
+    kpi = query_kpi(2020)
+    print(kpi)
+
+    print("\\n[3] LIMA GRID DENGAN POPULASI TERTINGGI (2020)")
+    top = query_top_grid(2020, 5)
+    print(top)
+
+    print("\\n[4] DISTRIBUSI POPULASI PER KATEGORI (2020)")
+    distribusi = query_distribusi(2020)
+    print(distribusi)
+
+    print("\\n[5] MOVING AVERAGE POPULASI TAHUNAN")
+    moving = hitung_moving_average_polars(tahunan, window_size=2)
+    print(moving)
+
+    print("\\n[6] DETEKSI ANOMALI GRID DENGAN METODE IQR (2020)")
+    grid = query_grid(2020)
+    anomali = deteksi_anomali_iqr_polars(grid)
+    print("Jumlah grid yang terdeteksi sebagai anomali:", anomali.height)
+    print(anomali.head(10))
+
+    print("\\n" + "=" * 65)
+    print("DEMO SELESAI")
+    print("=" * 65)
