@@ -1,11 +1,15 @@
-# Panduan Dataset — Tugas 2 (Data Product)
+# Dokumentasi Dataset
 
-Folder ini digunakan untuk menempatkan dataset yang dipakai dalam dashboard analitik.
+## Informasi Umum
 
-> **PENTING:** Jangan pernah melakukan `git commit` atau `git push` file dataset besar (>100MB) langsung ke repository GitHub! File data besar harus diabaikan melalui `.gitignore`.
+- **Nama Dataset:** Indonesian News Datasets
+- **Sumber Publik:** [HuggingFace — iqballx/indonesian_news_datasets (`data.csv`)](https://huggingface.co/datasets/iqballx/indonesian_news_datasets/blob/main/data.csv)
+- **Ukuran File:** 1,99 GB
+- **Format Awal:** CSV (`data.csv`)
 
----
+## Skema Kolom Dataset
 
+<<<<<<< HEAD
 > **Data teks:** boleh jika setiap baris memiliki kolom waktu dan kategori/wilayah. Hasil NLP disimpan sebagai kolom baru dalam Parquet (lihat README utama, bagian Jenis Data).
 
 ## Informasi Dataset Kelompok
@@ -48,10 +52,36 @@ duckdb.sql('''
     ) TO 'data/indonesian_news_clean.parquet' (FORMAT PARQUET, COMPRESSION ZSTD);
 ''')
 "
+=======
+| Nama Kolom   | Tipe Data   | Keterangan                                                                        |
+| :----------- | :---------- | :-------------------------------------------------------------------------------- |
+| `id`         | `INT64`     | Identitas unik setiap artikel berita                                              |
+| `source`     | `VARCHAR`   | Nama portal media penerbit berita (contoh: `tempo`, dll.)                         |
+| `title`      | `VARCHAR`   | Judul artikel berita                                                              |
+| `image`      | `VARCHAR`   | Tautan URL gambar utama artikel                                                   |
+| `url`        | `VARCHAR`   | Tautan sumber artikel asli (digunakan untuk ekstraksi kanal/rubrik)               |
+| `content`    | `VARCHAR`   | Teks lengkap isi berita                                                           |
+| `date`       | `TIMESTAMP` | Tanggal dan waktu publikasi artikel                                               |
+| `embedding`  | `VARCHAR`   | Representasi vektor embedding teks _(dikecualikan saat preprocessing ke Parquet)_ |
+| `created_at` | `TIMESTAMP` | Waktu pencatatan data pertama kali                                                |
+| `updated_at` | `TIMESTAMP` | Waktu pembaruan terakhir data                                                     |
+| `summary`    | `VARCHAR`   | Ringkasan artikel berita                                                          |
+
+## Cara Mengunduh & Preprocessing Dataset
+
+File `data.csv` (1,99 GB) dan file hasil konversi `.parquet` tidak di-commit ke GitHub (diabaikan melalui `.gitignore`). Gunakan perintah berikut untuk mengunduh langsung file `data.csv` dan mengonversinya ke Parquet bersih menggunakan DuckDB:
+
+```bash
+# 1. Unduh file data.csv langsung dari HuggingFace
+curl -L "[https://huggingface.co/datasets/iqballx/indonesian_news_datasets/resolve/main/data.csv](https://huggingface.co/datasets/iqballx/indonesian_news_datasets/resolve/main/data.csv)" -o data/data.csv
+>>>>>>> 3bf3b3bd08439ebb7006d3255d7dc8703cbf0ef5
 ```
 
----
+```python
+# 2. Konversi CSV ke Parquet bersih tanpa kolom embedding agar hemat RAM
+import duckdb
 
+<<<<<<< HEAD
 ## Skema Struktur Kolom Data
 
 | Nama Kolom | Tipe Data | Deskripsi Makna Bisnis |
@@ -67,3 +97,12 @@ duckdb.sql('''
 | `created_at` | Datetime | Waktu pencatatan data pertama kali |
 | `updated_at` | Datetime | Waktu pembaruan terakhir data |
 | `jumlah_kata` | Int64 | Jumlah kata dalam isi artikel hasil ekstraksi fitur teks |
+=======
+duckdb.sql("""
+    COPY (
+        SELECT id, source, title, url, content, date, created_at, updated_at, summary
+        FROM read_csv_auto('data/data.csv', ignore_errors=true)
+    ) TO 'data/indonesian_news_clean.parquet' (FORMAT PARQUET, COMPRESSION ZSTD);
+""")
+```
+>>>>>>> 3bf3b3bd08439ebb7006d3255d7dc8703cbf0ef5
