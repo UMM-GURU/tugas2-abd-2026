@@ -51,9 +51,10 @@ https://malthoft-tugas2-abd-2026.streamlit.app
 
 ### 6. Verifikasi
 Pastikan dashboard menampilkan:
-- Judul **"Dashboard Nasional Indikator Pelayanan Publik"**.
-- 4 kartu KPI dengan angka riil (Indeks Ketertiban ±80–82; Indeks Waktu ±90–92; Indeks Pelayanan ±90–92; Indeks Keamanan ±92–94).
-- 4 tab grafik (Peta Sebaran, Grafik Tren, Grafik Perbandingan Provinsi, Detail Nasional).
+- Judul **"Dashboard Analitik Isu Nasional Indonesia"**.
+- 4 kartu KPI berisi angka riil dari dataset (rentang default 1 Jan 2025 – 31 Des 2026: **622.273** artikel · rata-rata panjang **2.003** karakter · **4.959** portal · **1.003** wilayah).
+- 5 tab: **Tren Temporal**, **Distribusi & Komposisi**, **Peta Wilayah**, **Analitik Lanjutan** (RMSE/MAE/sMAPE + Precision/Recall/F1), **Tabel Data**.
+- Sidebar berisi form filter (Wilayah, Isu, Portal, Rentang Tanggal, Granularitas) dengan tombol **Terapkan Filter**.
 
 ---
 

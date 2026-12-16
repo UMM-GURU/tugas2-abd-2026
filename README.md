@@ -24,7 +24,7 @@ Dashboard interaktif berbasis Streamlit untuk menjelajah **isu nasional Indonesi
 | **GitHub** | [@malthoft](https://github.com/malthoft) |
 | **Tipe Tugas** | Individu |
 | **Dataset** | Indonesian News (dipakai ulang dari Tugas 1) |
-| **Bobot Penilaian** | 35% dari Nilai Akhir Mata Kuliah |
+| **Bobot Penilaian** | 30% dari Nilai Akhir Mata Kuliah (Sub-CPMK 3 & 4) |
 
 ---
 
@@ -37,7 +37,7 @@ Dashboard interaktif berbasis Streamlit untuk menjelajah **isu nasional Indonesi
 
 ## Pitch (Ringkas)
 
-> Setiap hari berita Indonesia tersebar di ribuan portal dengan topik berbeda. Tanpa alat bantu, sulit melacak **isu apa yang paling banyak dibahas**, **portal mana yang paling aktif**, dan **isu apa yang paling menguat akhir-akhir ini**. Dashboard ini merangkum 640 ribu artikel berita nasional ke dalam 4 tab interaktif: **Tren Temporal** (volume + rata-rata bergerak 7), **Distribusi & Komposisi** (komposisi isu + Pareto portal), **Peta Wilayah** (20 kab/kota terbanyak), dan **Tabel Data** (sampel + unduh CSV). Dengan filter interaktif (wilayah, isu, portal, rentang tanggal, granularitas harian/mingguan/bulanan), dashboard ini membantu melihat peta isu nasional secara cepat dan terukur.
+> Setiap hari berita Indonesia tersebar di ribuan portal dengan topik berbeda. Tanpa alat bantu, sulit melacak **isu apa yang paling banyak dibahas**, **portal mana yang paling aktif**, dan **isu apa yang paling menguat akhir-akhir ini**. Dashboard ini merangkum 640 ribu artikel berita nasional ke dalam 5 tab interaktif: **Tren Temporal** (volume + rata-rata bergerak 7), **Distribusi & Komposisi** (komposisi isu + Pareto portal), **Peta Wilayah** (20 kab/kota terbanyak), **Analitik Lanjutan** (peramalan volume + deteksi anomali, lengkap dengan metrik RMSE/MAE/sMAPE dan precision/recall/F1), dan **Tabel Data** (sampel + unduh CSV). Dengan filter interaktif (wilayah, isu, portal, rentang tanggal, granularitas harian/mingguan/bulanan), dashboard ini membantu melihat peta isu nasional secara cepat dan terukur.
 
 Baca detail lengkap di [`docs/architecture.md`](docs/architecture.md).
 
@@ -52,7 +52,7 @@ Parquet Bersih (640 rb baris)
   DuckDB (query SQL in-process)
         │
         ▼
-Streamlit UI (4 tab, filter widget, Plotly, unduh CSV)
+Streamlit UI (5 tab, filter widget, Plotly, unduh CSV)
         │
         ▼
 Cache: data/processed/berita_politik_640rb.parquet
@@ -60,10 +60,10 @@ Cache: data/processed/berita_politik_640rb.parquet
 
 | Lapisan | Teknologi | Peran |
 |---------|-----------|-------|
-| Data | Parquet (ZSTD) | 640.410 baris × 10 kolom, 542 MB |
+| Data | Parquet (ZSTD) | 640.000 baris × 10 kolom, 542 MB |
 | Query | DuckDB | SQL langsung ke Parquet tanpa server DB |
 | Visual | Plotly | Bar / line / pie / choropleth |
-| UI | Streamlit | 4 tab, filter interaktif, unduh CSV |
+| UI | Streamlit | 5 tab, filter interaktif, unduh CSV |
 
 ---
 
@@ -112,13 +112,14 @@ Panduan langkah demi langkah ada di [`PANDUAN_DEPLOY.md`](PANDUAN_DEPLOY.md). Ri
 
 ## Fitur Dashboard
 
-Dashboard menampilkan **4 KPI** di atas (*Total Artikel · Rata-rata Panjang · Portal Aktif · Wilayah Aktif*) dan **4 tab**:
+Dashboard menampilkan **4 KPI** di atas (*Total Artikel · Rata-rata Panjang · Portal Aktif · Wilayah Aktif*) dan **5 tab**:
 
 | Tab | Isi | Visual |
 |-----|-----|--------|
 | **📈 Tren Temporal** | Volume pemberitaan per periode + rata-rata bergerak 7 | Line chart + range slider |
 | **📊 Distribusi & Komposisi** | Komposisi jenis isu + Pareto 20 portal teratas | Bar + Pie + Pareto (% kumulatif) |
 | **🗺️ Peta Wilayah** | 20 kab/kota dengan pemberitaan terbanyak | Horizontal bar |
+| **🤖 Analitik Lanjutan** | Peramalan volume harian (regresi lag, split 80/20) + deteksi anomali (Isolation Forest) beserta RMSE/MAE/sMAPE dan Precision/Recall/F1 | Line chart prediksi vs aktual + scatter anomali + tabel z-score |
 | **📋 Tabel Data** | 1.000 artikel dengan teks terpanjang | Dataframe + tombol unduh CSV |
 
 Filter interaktif di sidebar: **Wilayah Kab/Kota** (top 50), **Jenis Isu**, **Portal Berita** (top 20), **Rentang Tanggal** (Dari–Sampai), dan **Granularitas Tren** (harian/mingguan/bulanan).
@@ -138,6 +139,7 @@ Filter interaktif di sidebar: **Wilayah Kab/Kota** (top 50), **Jenis Isu**, **Po
 ├── src/
 │   ├── download_dataset.py           # Unduh + susun Parquet bersih
 │   ├── pipeline.py                   # Loader, classifier isu, query DuckDB
+│   ├── analitik.py                   # Peramalan volume + deteksi anomali
 │   └── utils.py                      # Utilitas format angka
 ├── app.py                            # Aplikasi Streamlit utama
 ├── identitas.md                      # Nama, NIM, akun GitHub
@@ -154,8 +156,29 @@ Berdasarkan rentang default dashboard (1 Jan 2025 – 31 Des 2026):
 
 - **622 ribu** artikel · **4.959** portal · **1.003** wilayah · rata-rata panjang teks **2.003** karakter
 - **Distribusi isu** (keyword matching judul): Lainnya 328K · Politik 77K · Ekonomi-APBD 66K · **Bencana 56K** · Kriminal 43K
-- **Pareto portal**: `rri.co.id` **30%** → `tribunnews.com` 17% (2 portal = **47%** kumulatif) → `detik.com` 7,6%
-- **Top wilayah**: Kota Malang, Kota Medan, Kota Semarang (± 5 ribu artikel masing-masing)
+- **Pareto portal** (pangsa di dalam 20 portal teratas): `rri.co.id` **30,0%** → `tribunnews.com` 17,0% (2 portal = **47,0%** kumulatif) → `detik.com` 7,6%
+- **Top wilayah**: Kota Malang (5.590), Kota Medan (5.123), Kota Semarang (4.973)
+- **Sebaran waktu tidak merata**: scrape terpadat Okt 2025 – Jan 2026 (±1.400–1.700 artikel/hari); 2026 Feb–Mei tinggal 2–19 ribu artikel/bulan. Karena itu tab **Analitik Lanjutan** memakai *blok terpadat* (bulan dengan median volume harian ≥10% bulan terpadat) agar deret tidak bolong — bukan seluruh rentang tanggal.
+- **Peramalan volume harian** (blok padat, 58 hari; regresi lag-1/lag-7/rata-rata-7, split kronologis 80/20): **RMSE 448**, **MAE 401**, **sMAPE 51,7%** pada 11 hari uji. Volume 2025→2026 sedang tren naik tajam sehingga galat relatif masih besar — angka ini dilaporkan apa adanya sebagai batas model, bukan diklaim akurat.
+- **Deteksi anomali** (Isolation Forest 2 fitur `volume`+`z`, label pembanding z-score robust median-7/MAD): **Precision 1,00 · Recall 1,00 · F1 1,00**, 2 hari anomali terdeteksi dari 2 label pada data filter default. Pada deret pendek ambang z diturunkan adaptif (kuantil 98%) agar label pembanding tidak kosong.
+
+> Catatan kejujuran: F1 = 1,00 terjadi karena label pembanding dan model sama-sama menandai hari paling ekstrem pada deret pendek (58 hari, 2 label). Angka ini menunjukkan model konsisten dengan definisi anomali yang dipakai, **bukan** bukti generalisasi ke data lain.
+
+---
+
+## Etika Data dan UU PDP
+
+Dataset ini berisi **berita yang sudah dipublikasikan publik**, bukan data pribadi yang dikumpulkan langsung. Meski demikian, pengelolaannya tetap tunduk pada **UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)** karena artikel berita dapat memuat nama, jabatan, wajah, dan pernyataan individu.
+
+| Aspek | Penerapan di proyek ini |
+|-------|--------------------------|
+| **Dasar pemrosesan** | Data berasal dari dataset publik yang sudah tersedia terbuka (Hugging Face Datasets); tidak ada pengambilan data di balik login/paywall dan tidak ada crawling ulang terhadap portal. |
+| **Minimalisasi data** | Hanya kolom yang dibutuhkan analisis agregat yang dipakai (`judul`, `tanggal`, `hostname`, `kabkot`, `teks`). Metadata pribadi lain tidak diturunkan, tidak digabung, dan tidak dipakai untuk profil individu. |
+| **Tujuan pemrosesan** | Statistik agregat tingkat nasional/isu/portal/wilayah untuk keperluan akademik (Tugas 2 Analisis Big Data). Tidak untuk profiling, penargetan, atau keputusan otomatis atas individu. |
+| **Hak subjek data** | Data mentah tidak didistribusikan ulang oleh proyek ini; sumber asli dapat diakses lewat tautan dataset. Permintaan koreksi/penghapusan ditangani di tingkat sumber data. |
+| **Keamanan** | Tidak ada kredensial, token, atau data pribadi sensitif di repositori (`.hf_token` dan `.env` di-gitignore). Data hanya dibaca, tidak ditulis balik ke sumber. |
+| **Keterbatasan** | Klasifikasi isu berbasis kata kunci pada judul dapat salah kategori; angka dashboard adalah perkiraan agregat, bukan klaim faktual tentang individu maupun institusi. |
+| **Atribusi** | Setiap grafik menyebut portal (`news_hostname`) dan periode datanya; artikel asli tetap milik penerbit masing-masing. |
 
 ---
 

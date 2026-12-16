@@ -12,7 +12,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src import pipeline
+from src import analitik, pipeline
 from src.utils import format_angka_ringkas
 
 st.set_page_config(
@@ -38,6 +38,14 @@ def hitung_dashboard(wilayah, isu, portal, tgl_awal, tgl_akhir, granularitas):
     return pipeline.ambil_ringkasan_dashboard(
         con, wilayah, isu, portal, tgl_awal, tgl_akhir, granularitas
     )
+
+
+@st.cache_data(ttl="1h", max_entries=50, show_spinner="Melatih model & deteksi anomali...")
+def hitung_analitik(wilayah, isu, portal, tgl_awal, tgl_akhir):
+    """Deret harian + peramalan + deteksi anomali untuk kombinasi filter aktif."""
+    where = pipeline.filter_ekspresi(wilayah, isu, portal, tgl_awal, tgl_akhir)
+    deret = analitik.deret_harian(muat_koneksi(), where)
+    return analitik.latih_peramalan(deret), analitik.deteksi_anomali(deret)
 
 
 con = muat_koneksi()
@@ -107,9 +115,9 @@ if total == 0:
     st.warning("Tidak ada data yang cocok dengan kombinasi filter terpilih.")
     st.stop()
 
-tab1, tab2, tab3, tab4 = st.tabs([
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "📈 Tren Temporal", "📊 Distribusi & Komposisi",
-    "🗺️ Peta Wilayah", "📋 Tabel Data",
+    "🗺️ Peta Wilayah", "📋 Tabel Data", "🤖 Analitik Lanjutan",
 ])
 
 # --- Tab 1: Tren Temporal ---
@@ -201,3 +209,79 @@ with tab4:
         file_name="ringkasan_berita_terfilter.csv",
         mime="text/csv",
     )
+
+# --- Tab 5: Analitik Lanjutan (peramalan + deteksi anomali) ---
+with tab5:
+    st.subheader("Peramalan Volume Harian")
+    st.caption(
+        "Regresi fitur lag (lag-1, lag-7, rata-rata 7 hari) dengan split "
+        "kronologis 80% latih / 20% uji. Ramalan 7 hari memakai baseline musiman."
+    )
+    peramalan, anomali = hitung_analitik(
+        wilayah_dipilih, isu_dipilih, portal_dipilih, tgl_awal, tgl_akhir,
+    )
+    metrik = peramalan["metrik"]
+    if metrik is None:
+        st.info("Data kurang dari 30 hari pada filter ini — model tidak dilatih.")
+    else:
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("RMSE", f"{metrik['rmse']:,.1f}")
+        m2.metric("MAE", f"{metrik['mae']:,.1f}")
+        m3.metric("sMAPE", f"{metrik['smape']:,.1f}%")
+        m4.metric("Latih / Uji", f"{metrik['n_latih']} / {metrik['n_uji']} hari")
+
+        uji = peramalan["uji"].to_pandas()
+        fig_uji = go.Figure()
+        fig_uji.add_trace(go.Scatter(
+            x=uji["tanggal"], y=uji["aktual"], mode="lines", name="Aktual",
+            line=dict(color="#1d4ed8", width=2),
+        ))
+        fig_uji.add_trace(go.Scatter(
+            x=uji["tanggal"], y=uji["prediksi"], mode="lines", name="Prediksi",
+            line=dict(color="#f97316", width=2, dash="dash"),
+        ))
+        fig_uji.update_layout(
+            template="plotly_white", height=380, hovermode="x unified",
+            title="Aktual vs Prediksi pada Data Uji", yaxis_title="Jumlah Artikel",
+        )
+        st.plotly_chart(fig_uji, use_container_width=True)
+        st.caption(
+            f"Ramalan 7 hari ke depan (baseline 7 hari terakhir): "
+            f"{peramalan['ramalan']['ramalan'][0]:,.0f} artikel/hari."
+        )
+
+    st.subheader("Deteksi Hari Anomali")
+    st.caption(
+        "Isolation Forest (contamination 2%) diuji terhadap label pembanding "
+        "z-score |z| ≥ 3."
+    )
+    metrik_anomali = anomali["metrik"]
+    if metrik_anomali is not None:
+        a1, a2, a3, a4 = st.columns(4)
+        a1.metric("Precision", f"{metrik_anomali['precision']:.2f}")
+        a2.metric("Recall", f"{metrik_anomali['recall']:.2f}")
+        a3.metric("F1", f"{metrik_anomali['f1']:.2f}")
+        a4.metric("Hari Anomali", f"{metrik_anomali['n_anomali']}")
+
+        tabel = anomali["tabel"].to_pandas()
+        fig_anomali = go.Figure()
+        fig_anomali.add_trace(go.Scatter(
+            x=tabel["tanggal"], y=tabel["volume"], mode="lines", name="Volume harian",
+            line=dict(color="#64748b", width=1.2),
+        ))
+        titik = tabel[tabel["anomali"]]
+        fig_anomali.add_trace(go.Scatter(
+            x=titik["tanggal"], y=titik["volume"], mode="markers", name="Anomali",
+            marker=dict(color="#dc2626", size=9, symbol="x"),
+        ))
+        fig_anomali.update_layout(
+            template="plotly_white", height=380, hovermode="x unified",
+            yaxis_title="Jumlah Artikel",
+        )
+        st.plotly_chart(fig_anomali, use_container_width=True)
+
+        with st.expander(f"Lihat {len(titik)} hari anomali"):
+            st.dataframe(
+                titik[["tanggal", "volume", "z_score"]].sort_values("tanggal"),
+                use_container_width=True,
+            )

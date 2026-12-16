@@ -187,6 +187,12 @@ def _filter_ekspresi(wilayah: list[str], isu: list[str], portal: list[str],
     return " AND ".join(klausa)
 
 
+def filter_ekspresi(wilayah: list[str], isu: list[str], portal: list[str],
+                    tanggal_awal, tanggal_akhir) -> str:
+    """Alias publik `_filter_ekspresi` untuk modul analitik lanjutan."""
+    return _filter_ekspresi(wilayah, isu, portal, tanggal_awal, tanggal_akhir)
+
+
 def ambil_ringkasan_dashboard(con: duckdb.DuckDBPyConnection, wilayah: list[str],
                               isu: list[str], portal: list[str], tanggal_awal,
                               tanggal_akhir, granularitas: str = "harian") -> dict:

@@ -113,9 +113,9 @@ flowchart TD
     A[Parquet 640rb / 542MB<br/>lokal atau HuggingFace Datasets] -->|DuckDB read_parquet| B[DuckDB In-Process Engine]
     B -->|VIEW + filter berparameter| C[Agregasi SQL: KPI, tren, distribusi, Pareto]
     C -->|DataFrame Polars kecil| D[Streamlit Cache Layer]
-    D --> E[UI Streamlit: sidebar filter + 4 KPI + 4 tab]
+    D --> E[UI Streamlit: sidebar filter + 4 KPI + 5 tab]
     E --> F[Plotly Charts + unduh CSV]
-    F --> G[HuggingFace Spaces<br/>SDK Streamlit, live]
+    F --> G[Streamlit Community Cloud<br/>auto-deploy dari GitHub, live]
 ```
 
 ### 3.3 Pembentukan Kolom Turunan `isu`
@@ -211,7 +211,7 @@ Space otomatis menjalankan `app.py` pada port 8501.
 
 ## 6. Desain Tampilan Dashboard (Fitur UI Implementasi)
 
-Dashboard menampilkan **4 KPI** dan **4 tab**. Semua rencana di bawah **sudah
+Dashboard menampilkan **4 KPI** dan **5 tab**. Semua rencana di bawah **sudah
 diimplementasikan** pada `app.py`.
 
 1. **Header — 4 KPI (kartu metrik):**
@@ -225,14 +225,19 @@ diimplementasikan** pada `app.py`.
    - `st.multiselect` Portal (dari `news_hostname`, 20 teratas).
    - `st.date_input` rentang tanggal (Dari–Sampai).
    - `st.radio` granularitas tren: Harian / Mingguan / Bulanan.
-3. **Panel Visualisasi Utama (4 tab):**
+3. **Panel Visualisasi Utama (5 tab):**
    - **Tab 1 — Tren Temporal:** Line chart volume + rata-rata bergerak 7
      (`go.Scatter` + `rangeslider`).
    - **Tab 2 — Distribusi & Komposisi:** Bar chart per jenis isu, pie chart proporsi,
      dan kurva Pareto 20 portal teratas (dengan persentase kumulatif).
    - **Tab 3 — Peta Wilayah:** Horizontal bar 20 kab/kota teratas (`news_kabkot`)
      berdasarkan jumlah artikel.
-   - **Tab 4 — Tabel Data:** 1.000 artikel dengan teks terpanjang pada kombinasi filter
+   - **Tab 4 — Analitik Lanjutan:** peramalan volume harian 7 hari ke depan pada blok
+     data terpadat (regresi lag-1/lag-7/rata-rata-7, split kronologis 80/20) beserta
+     RMSE/MAE/sMAPE; deteksi anomali Isolation Forest 2 fitur (`volume`, `z` robust
+     median-7/MAD) dengan metrik Precision/Recall/F1, scatter volume vs titik anomali,
+     dan tabel `tanggal/volume/z_score` di dalam expander.
+   - **Tab 5 — Tabel Data:** 1.000 artikel dengan teks terpanjang pada kombinasi filter
      aktif, lengkap tombol unduh CSV.
 
 > **Catatan desain:** kolom provinsi tidak tersedia secara eksplisit pada dataset,

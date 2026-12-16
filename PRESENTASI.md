@@ -10,9 +10,9 @@
 | Parameter | Nilai |
 |-----------|-------|
 | **Durasi target** | 3–5 menit |
-| **URL live** | `https://tugas2-abd-2026-cubkwpwdw9exbxklfrizu3.streamlit.app/` |
+| **URL live** | `https://malthoft-tugas2-abd-2026.streamlit.app/` |
 | **Narasi** | Indonesia, santai tapi jelas |
-| **Total segmen** | 7 segmen (intro → 4 tab → temuan → penutup) |
+| **Total segmen** | 9 segmen (intro → 5 tab → temuan → penutup) |
 | **Halaman tambahan** | [Halaman Live + Repo + Video — lihat README](../README.md#tautan-produk-data) |
 
 ---
@@ -76,8 +76,8 @@ Jangan klik apa pun — biarkan halaman statis selama narasi.
 > "Setiap hari berita Indonesia tersebar di ribuan portal. Tanpa alat bantu, sulit
 > melacak **isu apa yang paling banyak dibahas**, **portal mana yang paling aktif**,
 > dan **isu apa yang sedang menguat**. Dashboard ini merangkum 640 ribu artikel ke
-> dalam **4 tab interaktif** — Tren Temporal, Distribusi & Komposisi, Peta Wilayah,
-> dan Tabel Data — dengan filter di sidebar. Semuanya dibangun dengan **Streamlit**
+> dalam **5 tab interaktif** — Tren Temporal, Distribusi & Komposisi, Peta Wilayah,
+> Analitik Lanjutan, dan Tabel Data — dengan filter di sidebar. Semuanya dibangun dengan **Streamlit**
 > di atas **DuckDB** yang membaca data Parquet langsung tanpa server database."
 
 **Gerakan mouse:** Gerakkan kursor dari **KPI atas** → turun ke **sidebar filter**
@@ -140,7 +140,27 @@ perhitungan ulang (bisa 10–30 detik). Lebih aman: demo tanpa ubah granularitas
 
 ---
 
-### Segmen 6 — Tab 4: Tabel Data & Unduh CSV (± 25 detik)
+### Segmen 6 — Tab 4: Analitik Lanjutan (± 45 detik)
+
+**Narasi:**
+> "Tab keempat ini adalah bagian analitik lanjutan. Di kiri, model **memperkirakan
+> volume pemberitaan 7 hari ke depan** dari blok data terpadat — hasilnya dibandingkan
+> dengan baseline naif lewat **RMSE, MAE, dan sMAPE**. Di kanan, **deteksi anomali**
+> memakai Isolation Forest atas dua fitur: volume harian dan z-score robust
+> (median 7 hari sebelumnya, diskalakan MAD). Hari yang ditandai merah adalah lonjakan
+> atau penurunan tidak wajar — misalnya peristiwa besar yang tiba-tiba ramai diberitakan.
+> Metrik **Precision, Recall, dan F1** ditampilkan apa adanya sebagai evaluasi
+> terhadap label pembanding berbasis z-score, bukan klaim akurasi mutlak."
+
+**Gerakan mouse:**
+1. Klik tab **"🤖 Analitik Lanjutan"**.
+2. Sorot angka metrik peramalan (RMSE / MAE / sMAPE).
+3. Turunkan kursor ke grafik anomali, tunjuk titik merah.
+4. Buka expander tabel anomali, sebut 1–2 tanggal teratas.
+
+---
+
+### Segmen 7 — Tab 5: Tabel Data & Unduh CSV (± 25 detik)
 
 **Narasi:**
 > "Tab terakhir, **Tabel Data**, menampilkan **1.000 artikel dengan teks terpanjang**
@@ -154,11 +174,12 @@ perhitungan ulang (bisa 10–30 detik). Lebih aman: demo tanpa ubah granularitas
 
 ---
 
-### Segmen 7 — Demo Filter Interaktif (± 35 detik)
+### Segmen 8 — Demo Filter Interaktif (± 35 detik)
 
 **Narasi:**
 > "Sebagai demo interaktivitas, saya akan memfilter data. Saya pilih **Jenis Isu:
-> Bencana**, lalu klik **Terapkan Filter**. Seluruh KPI dan tab akan diperbarui
+> **Bencana**, lalu klik **Terapkan Filter**. Seluruh KPI dan tab — termasuk peramalan
+> dan deteksi anomali — akan diperbarui
 > otomatis — hanya artikel terkait bencana yang tersisa. Ini menunjukkan dashboard
 > benar-benar responsif terhadap filter."
 
@@ -177,9 +198,9 @@ perhitungan ulang (bisa 10–30 detik). Lebih aman: demo tanpa ubah granularitas
 
 ---
 
-### Segmen 8 — Temuan Utama & Penutup (± 35 detik)
+### Segmen 9 — Temuan Utama & Penutup (± 35 detik)
 
-> ⚠️ **PENTING:** Angka di bawah (622 ribu artikel, 4.959 portal, 47%, 56 ribu bencana)
+> ⚠️ **PENTING:** Angka di bawah (622 ribu artikel, 4.959 portal, 47%, 56 ribu bencana, F1 anomali 1,00)
 > adalah hasil eksplorasi lama. **Baca ulang angka langsung dari 4 KPI di atas dashboard**
 > sebelum presentasi, lalu sebutkan angka yang tampil saat itu. Jangan hafalkan angka basi.
 
