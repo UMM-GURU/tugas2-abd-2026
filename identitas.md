@@ -1,11 +1,9 @@
 # Identitas Kelompok
 
-Nama Kelompok: [Nama Kelompok]
+Nama Kelompok: Powerpuff
 
-| No | Nama Lengkap | NIM | Akun GitHub | Peran |
-|:--:|--------------|-----|-------------|-------|
-| 1 | NamaDepan NamaBelakang | 200510370311000 | @username1 | Data Backend |
-| 2 | NamaDepan NamaBelakang | 200510370311000 | @username2 | Aplikasi Frontend |
-| 3 | NamaDepan NamaBelakang | 200510370311000 | @username3 | Repo & Deploy Maintainer |
-
-Peran menentukan rubrik penilaian perorangan (lihat bagian **Penilaian** di `README.md`). Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**, tuliskan kedua perannya, misalnya `Data Backend + Maintainer`.
+| No | Nama Lengkap | NIM | Akun GitHub |
+|:--:|--------------|-----|-------------|
+| 1 | Tia Dwi Febrianti | 202310370311460 | @Tiaaadf |
+| 2 | Andini Wardaningrum | 202310370311453 | @Ardaaa15 |
+| 3 | Jelita Aufashshifaari Zahda Putri Prayitno | 202310370311464 | @jelitaaufa |
