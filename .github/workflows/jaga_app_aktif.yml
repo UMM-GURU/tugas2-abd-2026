@@ -23,7 +23,7 @@ jobs:
           python-version: "3.12"
       - name: Pasang Playwright dan Chromium
         run: |
-          pip install playwright==1.65.3
+          pip install playwright==1.58.0
           python -m playwright install --with-deps chromium
       - name: Buka dashboard
         env:

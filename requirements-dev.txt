@@ -1,0 +1,4 @@
+-r requirements.txt
+scikit-learn==1.8.0
+pytest==9.0.2
+ruff==0.15.1

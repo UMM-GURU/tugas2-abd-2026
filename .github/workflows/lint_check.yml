@@ -1,31 +1,31 @@
-name: Lint and App Validation
-
-# CI: berjalan setiap push dan pull request.
-# Job "validate" dijadikan status check wajib di branch main (lihat docs/tutorial_deploy.md, Langkah 3),
-# sehingga hanya kode yang lolos yang bisa di-merge, lalu dideploy otomatis oleh Streamlit Community Cloud.
-
+name: Validasi Lintas Kota
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install ruff pytest
-          pip install -r requirements.txt
-      - name: Validate Python modules compilation
-        run: python -m compileall src app.py
-      - name: Lint Python code with ruff
-        run: ruff check src app.py --select=E9,F63,F7,F82 --output-format=full
-      - name: Run tests
-        run: python -m pytest -q
-      - name: Check architecture documentation exists
-        run: test -f docs/architecture.md
+          cache: pip
+          cache-dependency-path: "requirements*.txt"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m compileall -q src app.py tests
+      - run: ruff check src app.py tests --select=E9,F63,F7,F82
+      - run: python -m pytest -q
+      - run: test -s docs/architecture.md && test -s identitas.md

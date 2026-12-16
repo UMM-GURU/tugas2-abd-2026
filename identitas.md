@@ -1,11 +1,10 @@
-# Identitas Kelompok
+# Identitas kelompok
 
-Nama Kelompok: [Nama Kelompok]
+**Lintas Kota** · Analisis Big Data · Universitas Muhammadiyah Malang
 
-| No | Nama Lengkap | NIM | Akun GitHub | Peran |
-|:--:|--------------|-----|-------------|-------|
-| 1 | NamaDepan NamaBelakang | 200510370311000 | @username1 | Data Backend |
-| 2 | NamaDepan NamaBelakang | 200510370311000 | @username2 | Aplikasi Frontend |
-| 3 | NamaDepan NamaBelakang | 200510370311000 | @username3 | Repo & Deploy Maintainer |
+| No. | Nama lengkap | NIM | Akun GitHub | Peran |
+|:---:|---|---|---|---|
+| 1 | Tegar Reski Pratama | 202310370311215 | [@TegarReskiPratama](https://github.com/TegarReskiPratama) | Data Backend + Repo & Deploy Maintainer |
+| 2 | Aldela Kurniawati | 202310370311209 | [@aldela5612](https://github.com/aldela5612) | Aplikasi Frontend |
 
-Peran menentukan rubrik penilaian perorangan (lihat bagian **Penilaian** di `README.md`). Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**, tuliskan kedua perannya, misalnya `Data Backend + Maintainer`.
+Produk tim **Lintas Kota** membantu perencana armada membaca pola penjemputan dan mengevaluasi perkiraan volume taksi kuning di New York. Setiap anggota menggunakan akun sendiri untuk perubahan dan ulasan kode.

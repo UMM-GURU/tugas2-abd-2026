@@ -1,0 +1,61 @@
+{
+  "dataset": "dknoxon/nyc-tlc-yellow-2024-25",
+  "revision": "952bf70ac969c75e7d4682fe778ef0231764b9ae",
+  "zone_sha256": "1a99e105092230f8620f301edcca7f80d3080642ff404d28ed957d3fa222c8ed",
+  "partitions": [
+    {
+      "month": 1,
+      "rows": 2964624,
+      "exact_duplicates": 0,
+      "rejected": {
+        "amount": 30019,
+        "distance": 35996,
+        "duration": 35112,
+        "outside_month": 18,
+        "outside_nyc": 12313
+      },
+      "accepted": 2851166,
+      "bytes": 49961641,
+      "sha256": "c4d59da7bbc8abaeeeb1727947ee93d9891a71acb42854bd80db1571b2030510"
+    },
+    {
+      "month": 2,
+      "rows": 3007526,
+      "exact_duplicates": 1,
+      "rejected": {
+        "amount": 30808,
+        "distance": 44747,
+        "duration": 33948,
+        "outside_month": 15,
+        "outside_nyc": 11380
+      },
+      "accepted": 2886627,
+      "bytes": 50349284,
+      "sha256": "c76c43c18c6c6664080dd920baab4928988d5786a6b65980792ca7cd796f9f20"
+    },
+    {
+      "month": 3,
+      "rows": 3582628,
+      "exact_duplicates": 0,
+      "rejected": {
+        "amount": 37951,
+        "distance": 59165,
+        "duration": 40577,
+        "outside_month": 23,
+        "outside_nyc": 14020
+      },
+      "accepted": 3430892,
+      "bytes": 60078280,
+      "sha256": "2d4cdc8fb96726cdd3803b13b02d2e61e71d45720aff0ebc693a8bdd1f249823"
+    }
+  ],
+  "rows_input": 9554778,
+  "bytes_input": 160389205,
+  "exact_duplicates": 1,
+  "rows_accepted": 9168685,
+  "hourly_cells": 8648,
+  "protected_trips": 5782,
+  "calendar_days": 91,
+  "rows_rejected": 386092,
+  "cube_sha256": "26d7fce718a12a87d9f843401b7ea8214316bdf7436b2cf7d28c592c3b121767"
+}
