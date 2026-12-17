@@ -1,7 +1,8 @@
-# Tugas 2: Data Product — Dashboard Analitik Interaktif
+# NUSA DATA — Indonesia Population Analytics Dashboard
 
-Template repositori tim untuk **Tugas 2** mata kuliah **Analisis Big Data** (S1 Teknik Informatika / Sistem Informasi).
+**NUSA DATA** merupakan aplikasi dashboard analitik interaktif untuk mengeksplorasi distribusi dan perubahan populasi Indonesia berdasarkan data spasial WorldPop periode 2010, 2015, dan 2020.
 
+Proyek ini menggunakan Python, Streamlit, DuckDB, Polars, dan Plotly untuk mengolah, menganalisis, serta memvisualisasikan data populasi Indonesia.
 ---
 
 ## Informasi Umum
@@ -16,86 +17,90 @@ Template repositori tim untuk **Tugas 2** mata kuliah **Analisis Big Data** (S1 
 
 ---
 
-## Jenis Data
+## Jenis dan Skala Data
 
-- Data **tabular** (CSV/Parquet), minimal >1 juta baris atau >500 MB, dengan kolom waktu dan kategori/wilayah.
-- Data **teks** (ulasan, tweet, berita) boleh, asalkan tiap baris punya metadata (waktu, kategori/wilayah) dan dihitung per dokumen.
-- Pemrosesan NLP (sentimen, topik, kata kunci) dilakukan **offline**; dashboard hanya membaca hasilnya dalam Parquet.
-- Korpus teks murni tanpa metadata **tidak diterima**.
+Proyek NUSA DATA menggunakan data populasi spasial Indonesia dari WorldPop.
+
+| Informasi | Keterangan |
+|---|---|
+| Nama dataset | Indonesia 100m Population (WorldPop) |
+| Sumber | WorldPop, University of Southampton |
+| Periode | 2010, 2015, dan 2020 |
+| Format data mentah | GeoTIFF |
+| Resolusi spasial | Sekitar 100 meter |
+| Tipe nilai | Float32 |
+| Sistem koordinat | WGS84 |
+| Ukuran data mentah | Sekitar 881 MB per tahun atau 2,64 GB untuk tiga periode |
+| Format data olahan | Parquet |
+| Jumlah baris data olahan | 10.992 baris |
+| Jumlah kolom | 8 kolom |
+
+Data mentah diproses menjadi data agregasi berdasarkan grid spasial menggunakan Python, Rasterio, Polars, dan DuckDB. Hasil pemrosesan disimpan dalam format Parquet agar lebih efisien untuk analisis dan pembacaan dashboard.
+
+**Catatan skala dataset:** Dataset mentah WorldPop yang dipublikasikan di Hugging Face terdiri atas tiga file GeoTIFF tahun 2010, 2015, dan 2020 dengan total ukuran sekitar 2,77 GB, sehingga memenuhi persyaratan ukuran dataset lebih dari 500 MB. File Parquet hasil pengolahan berisi 10.992 baris dan digunakan sebagai sumber data dashboard.
+
+Sumber resmi: [WorldPop - Indonesia 100m Population](https://hub.worldpop.org/doi/10.5258/SOTON/WP00114).
 
 ---
 
-## Tahapan Milestone Pengerjaan (Incremental Milestones)
+## Tahapan Pengembangan Proyek
 
-| Fase | Diberikan | Target Check-in | Deliverable Utama |
-|------|:---------:|:---------------:|-------------------|
-| **Phase 1: Pitch dan Architecture** | Pertemuan 8 | Pertemuan 10 | Pembentukan tim, fork repositori dan pengisian `identitas.md`, pengajuan proposal topik dan skema arsitektur data di `docs/architecture.md`. |
-| **Phase 2: Data Pipeline dan Query Engine** | Pertemuan 10 | Pertemuan 11 | Integrasi DuckDB/Polars backend, skrip ekstraksi data dan caching efisien siap dihubungkan ke Streamlit. |
-| **Phase 3: Streamlit UI dan Deploy** | Pertemuan 11 | Pertemuan 12 | Prototype dashboard live di Streamlit Community Cloud, CI hijau di GitHub Actions, pengujian interaktivitas widget dan chart Plotly. |
-| **Final Release dan Presentasi** | Pertemuan 12 | Minggu 14 | Final deployment production, video demo 3–5 menit, penyelesaian laporan `README.md`. Presentasi tim bergiliran mulai Minggu 12/13, selesai paling lambat Minggu 14. |
+Pengembangan NUSA DATA dilakukan melalui beberapa tahapan:
+
+1. **Perencanaan dan arsitektur:** Menentukan topik analisis populasi, membentuk tim, melengkapi identitas kelompok, dan menyusun arsitektur sistem.
+2. **Persiapan dan pemrosesan data:** Mengolah raster WorldPop tahun 2010, 2015, dan 2020 menjadi data agregasi grid dalam format Parquet.
+3. **Pengembangan backend:** Membuat pipeline pemrosesan dan query analitik menggunakan Polars dan DuckDB.
+4. **Pengembangan dashboard:** Membangun aplikasi interaktif menggunakan Streamlit dan Plotly.
+5. **Pengujian dan deployment:** Melakukan pengujian fungsi, menjalankan pemeriksaan otomatis melalui GitHub Actions, dan menerbitkan dashboard.
+6. **Dokumentasi dan presentasi:** Melengkapi README, dokumentasi arsitektur, serta video demonstrasi aplikasi.
 
 ---
 
-## Persiapan GitHub
+## Repository dan Teknologi
 
-### 1. Fork Repositori Tugas (oleh satu anggota)
+Repository utama proyek: [SYIFASATRIO/tugas2-abd-2026](https://github.com/SYIFASATRIO/tugas2-abd-2026).
 
-Anggota yang berperan **Repo & Deploy Maintainer** melakukan fork repositori berikut ke akun GitHub-nya. Di repo milik akun pribadi, hanya pemilik yang bisa mengatur *Settings* (branch protection, GitHub Actions), jadi pemilik fork sebaiknya sekaligus Maintainer:
+Teknologi yang digunakan:
 
-https://github.com/UMM-GURU/tugas2-abd-2026
-
-1. Login ke GitHub dan buka repositori di atas.
-2. Klik tombol **Fork** di pojok kanan atas.
-3. Hasil fork akan berada di `https://github.com/USERNAME-MAINTAINER/tugas2-abd-2026`.
-
-### 2. Tambahkan Anggota Lain sebagai Collaborator
-
-Pada repositori hasil fork, buka **Settings → Collaborators → Add people**, lalu undang akun GitHub anggota lain. Setiap anggota wajib menerima undangan tersebut agar dapat melakukan push.
-
-### 3. Clone Repositori
-
-Setiap anggota melakukan clone repositori hasil fork milik ketua:
-
-```bash
-git clone https://github.com/USERNAME-MAINTAINER/tugas2-abd-2026.git
-cd tugas2-abd-2026
-```
-
-### 4. Isi `identitas.md`
-
-Isi nama, NIM, dan akun GitHub seluruh anggota pada file [`identitas.md`](identitas.md), lalu commit dan push sebagai commit pertama kelompok:
-
-```bash
-git add identitas.md
-git commit -m "Isi identitas kelompok"
-git push origin main
-```
-
-Kontribusi setiap anggota dinilai dari riwayat commit, jadi pastikan akun GitHub yang dicantumkan sama dengan akun yang digunakan untuk commit.
+- **Python:** Bahasa pemrograman utama.
+- **Rasterio:** Membaca dan memproses data raster GeoTIFF.
+- **Polars:** Pengolahan data secara efisien.
+- **DuckDB:** Mesin query dan analisis data.
+- **Parquet:** Format penyimpanan data hasil pemrosesan.
+- **Streamlit:** Pengembangan dashboard interaktif.
+- **Plotly:** Pembuatan visualisasi data.
+- **GitHub Actions:** Otomatisasi pemeriksaan dan pengujian.
+- **Hugging Face Datasets:** Publikasi dataset hasil pengolahan.
 
 ---
 
 ## Anggota Kelompok dan Peran
 
-Identitas lengkap (nama, NIM, akun GitHub, peran) dicantumkan di [`identitas.md`](identitas.md). Setiap anggota memegang **satu peran**, dan peran itulah dasar nilai perorangan (lihat [Penilaian](#penilaian)).
+| No. | Nama | Peran | Wilayah Kerja |
+|---|---|---|---|
+| 1 | Syifa Satrio Adji | Data Backend + Repo & Deploy Maintainer | `src/`, `tests/`, `data/README.md`, `.github/`, `Dockerfile`, `requirements.txt`, `README.md` |
+| 2 | Viko Novandini | Aplikasi Frontend | `app.py`, tampilan dashboard, visualisasi dan interaktivitas |
 
-| No | Nama | Peran | Wilayah Kerja Utama |
-|:--:|------|-------|---------------------|
-| 1 | [Nama Mahasiswa 1] | **Data Backend** | `src/`, `tests/`, `data/README.md`, dataset di HuggingFace Datasets |
-| 2 | [Nama Mahasiswa 2] | **Aplikasi Frontend** | `app.py`, `pages/` (jika ada), `.streamlit/config.toml` |
-| 3 | [Nama Mahasiswa 3] | **Repo & Deploy Maintainer** | `.github/`, `Dockerfile`, `requirements.txt`, `README.md`, pengaturan repo dan Streamlit Community Cloud |
-
-Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**.
-
----
-
+Informasi nama, NIM, dan akun GitHub lengkap dapat dilihat pada file [identitas.md](identitas.md).
 ## Tautan Produk Data
 
-- **Live Dashboard (Streamlit Community Cloud):** `https://[nama-app].streamlit.app`
-- **Dataset Olahan (HuggingFace Datasets):** `https://huggingface.co/datasets/[username_hf]/[nama_dataset]`
-- **Video Demo (3–5 Menit):** `https://youtu.be/[video_id]` atau Google Drive Link
+- Live Dashboard: https://6zndmyyulafbd5fz24v3fr.streamlit.app/
+- Dataset Hugging Face: https://huggingface.co/datasets/SYIFASATRIO/nusa-data-population-indonesia
+- Video Demo NUSA DATA: https://youtu.be/4zhrGmotd7E
 
 ---
+
+## Sumber Dataset
+
+- **Nama Dataset:** Indonesia 100m Population (WorldPop)
+- **Sumber:** WorldPop, University of Southampton
+- **Periode:** 2010, 2015, dan 2020
+- **Format Data Mentah:** GeoTIFF
+- **Resolusi Spasial:** Sekitar 100 meter
+- **Sistem Koordinat:** WGS84
+- **Sumber Resmi:** https://hub.worldpop.org/doi/10.5258/SOTON/WP00114
+- **Dataset Olahan:** Hugging Face Datasets NUSA DATA.
+
 
 ## Prasyarat dan Menjalankan Dashboard Secara Lokal
 
@@ -155,21 +160,51 @@ Streamlit Community Cloud **tidak memakai Docker**: environment dibangun dari `r
 ```
 
 ---
-
 ## Insight Utama
 
-Tuliskan minimal 5 temuan yang didukung data dari dashboard (satu butir per temuan, sebutkan angka/grafiknya).
+Berdasarkan hasil pengolahan dataset WorldPop Indonesia tahun 2010, 2015, dan 2020, diperoleh lima insight berikut.
 
-1. [Isi insight 1]
+### 1. Pertumbuhan Estimasi Populasi
 
----
+Estimasi total populasi meningkat dari sekitar 239,87 juta pada 2010 menjadi 262,57 juta pada 2020, atau tumbuh sekitar 9,46%.
 
+| Tahun | Estimasi Total Populasi |
+|---|---:|
+| 2010 | 239.871.020 |
+| 2015 | 251.880.013 |
+| 2020 | 262.568.978 |
+### 2. Perlambatan Laju Pertumbuhan
+
+Pertumbuhan estimasi populasi pada periode 2010–2015 sekitar 5,01%, sedangkan pada periode 2015–2020 sekitar 4,24%. Hal ini menunjukkan bahwa persentase pertumbuhan pada periode kedua lebih rendah.
+
+### 3. Konsentrasi Estimasi Populasi pada Grid Tertinggi
+
+Pada 2020, grid dengan estimasi populasi tertinggi memiliki nilai sekitar 13,69 juta. Grid tersebut berada di sekitar koordinat 106,855828 BT dan -6,217378 LS. Nilai ini lebih dari dua kali grid tertinggi kedua yang memiliki sekitar 6,39 juta.
+
+### 4. Distribusi Populasi Antargrid
+
+Dari 3.664 grid pada 2020, sebanyak 3.450 grid (94,16%) memiliki estimasi populasi minimal 100 berdasarkan kategori yang digunakan dalam analisis. Sebanyak 214 grid lainnya memiliki nilai di bawah 100. Hasil ini menunjukkan distribusi estimasi populasi yang tidak merata antargrid.
+
+### 5. Deteksi Nilai Ekstrem Menggunakan IQR
+
+Metode Interquartile Range (IQR) mendeteksi 477 grid atau sekitar 13,02% dari total grid tahun 2020 sebagai nilai ekstrem. Nilai tersebut perlu ditinjau lebih lanjut dan tidak otomatis menunjukkan kesalahan data.
+
+**Catatan:** Seluruh angka merupakan hasil agregasi dan analisis estimasi populasi WorldPop, bukan angka resmi hasil sensus penduduk. Hasil juga dipengaruhi oleh metode pembentukan grid dan agregasi data.
 ## Etika Data dan UU PDP
 
-Jelaskan apakah dataset memuat data pribadi (UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi), risiko yang mungkin muncul dari dashboard, dan cara tim melindunginya (misalnya anonimisasi, agregasi per wilayah, tidak menampilkan baris individu).
+Dataset yang digunakan dalam proyek NUSA DATA berasal dari WorldPop dan berisi estimasi jumlah penduduk berbasis raster spasial. Dataset ini merupakan data agregat dan tidak memuat identitas pribadi seperti nama, NIK, alamat individu, atau nomor telepon.
 
-[Isi pembahasan etika data]
+Meskipun demikian, penggunaan data populasi tetap memiliki risiko, antara lain kesalahan interpretasi distribusi penduduk, ketidakakuratan estimasi pada wilayah tertentu, serta generalisasi kondisi seluruh penduduk berdasarkan data agregat.
 
+Untuk mengurangi risiko tersebut, tim menerapkan langkah-langkah berikut:
+
+1. Menggunakan data agregat populasi, bukan data identitas individu.
+2. Tidak menampilkan informasi pribadi atau data yang dapat mengidentifikasi seseorang.
+3. Menyertakan sumber dataset WorldPop dan periode data yang digunakan.
+4. Menyajikan hasil analisis berdasarkan agregasi wilayah dan menjelaskan keterbatasan data.
+5. Menghindari kesimpulan yang tidak didukung oleh data.
+
+Penggunaan dataset memperhatikan prinsip perlindungan data pribadi berdasarkan UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.
 ---
 
 ## Penilaian
@@ -240,8 +275,7 @@ Kelompok 2 orang: anggota yang merangkap Maintainer dinilai dengan rata-rata rub
 
 ## Pernyataan Penggunaan AI (AI Disclosure Statement)
 
-Wajib diisi oleh seluruh kelompok:
-- **Apakah menggunakan AI (ChatGPT / Claude / GitHub Copilot / LLM lain)?** [Ya / Tidak]
-- **Jika Ya, sebutkan alat yang digunakan:** [Sebutkan alat]
-- **Komponen mana yang dibantu AI:** [Misal: saran kueri SQL window function, perbaikan CSS layout]
-- **Komitmen Tim:** Seluruh anggota tim memahami sepenuhnya kode yang diserahkan dan bertanggung jawab penuh atas integritas serta fungsionalitas aplikasi saat evaluasi/presentasi.
+- **Apakah menggunakan AI?** Ya.
+- **Alat yang digunakan:** ChatGPT.
+- **Komponen yang dibantu AI:** Penjelasan dan debugging kode Python, pengembangan kueri DuckDB dan Polars, penyusunan dokumentasi proyek, pemecahan masalah deployment Streamlit, serta penyusunan laporan.
+- **Komitmen Tim:** Seluruh anggota tim bertanggung jawab memahami kode yang digunakan, memeriksa hasil analisis, serta memastikan integritas dan fungsionalitas aplikasi saat evaluasi dan presentasi.
