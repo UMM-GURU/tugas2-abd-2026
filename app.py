@@ -1,7 +1,6 @@
 import duckdb
 import plotly.express as px
 import plotly.graph_objects as go
-import polars as pl
 import streamlit as st
 
 from src import queries as q
@@ -211,7 +210,7 @@ with tab_tren:
     st.subheader("Tren Volume Publikasi & Deteksi Lonjakan")
     tren_pd = data["tren"].to_pandas()
 
-    # GRAFIK 1: Line + Scatter Anomaly Chart
+    # GRAFIK 1: Line + Scatter Anomaly Chart (Dark Mode Emerald)
     fig_tren = go.Figure()
     fig_tren.add_trace(
         go.Scatter(
@@ -219,9 +218,9 @@ with tab_tren:
             y=tren_pd["volume_artikel"],
             mode="lines",
             name="Volume Artikel",
-            line=dict(color="#2563EB", width=2),
+            line=dict(color="#10B981", width=2.5),
             fill="tozeroy",
-            fillcolor="rgba(37, 99, 235, 0.12)",
+            fillcolor="rgba(16, 185, 129, 0.15)",
         )
     )
     fig_tren.add_trace(
@@ -241,7 +240,7 @@ with tab_tren:
                 y=outliers_pd["volume_artikel"],
                 mode="markers",
                 name="Lonjakan Anomali (IQR)",
-                marker=dict(color="#DC2626", size=8, symbol="diamond"),
+                marker=dict(color="#EF4444", size=9, symbol="diamond"),
             )
         )
     fig_tren.update_layout(
@@ -249,6 +248,9 @@ with tab_tren:
         xaxis_title="Periode Waktu",
         yaxis_title="Jumlah Artikel",
         hovermode="x unified",
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         height=420,
     )
     st.plotly_chart(fig_tren, use_container_width=True)
@@ -273,9 +275,14 @@ with tab_tren:
         y="rata_kata",
         title="Rata-rata Panjang Artikel per Periode Waktu",
         labels={"periode_waktu": "Periode Waktu", "rata_kata": "Rata-rata Jumlah Kata"},
-        color_discrete_sequence=["#0EA5E9"],
+        color_discrete_sequence=["#10B981"],
+        template="plotly_dark",
     )
-    fig_kata_tren.update_layout(height=360)
+    fig_kata_tren.update_layout(
+        height=360,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+    )
     st.plotly_chart(fig_kata_tren, use_container_width=True)
 
     # Insight 2
@@ -304,9 +311,14 @@ with tab_media:
             title="Top Portal Media Berdasarkan Total Artikel",
             labels={"total_artikel": "Jumlah Artikel", "source": "Portal Media"},
             color="rata_kata",
-            color_continuous_scale="Blues",
+            color_continuous_scale="Tealgrn",
+            template="plotly_dark",
         )
-        fig_portal.update_layout(height=430)
+        fig_portal.update_layout(
+            height=430,
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+        )
         st.plotly_chart(fig_portal, use_container_width=True)
 
     with col_right:
@@ -317,10 +329,15 @@ with tab_media:
             names="kanal",
             title="Proporsi Berita Berdasarkan Kanal / Rubrik",
             hole=0.45,
-            color_discrete_sequence=px.colors.qualitative.Set2,
+            color_discrete_sequence=px.colors.qualitative.Pastel,
+            template="plotly_dark",
         )
         fig_kanal.update_traces(textposition="inside", textinfo="percent+label")
-        fig_kanal.update_layout(height=430)
+        fig_kanal.update_layout(
+            height=430,
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+        )
         st.plotly_chart(fig_kanal, use_container_width=True)
 
     # Insight 3
@@ -350,8 +367,14 @@ with tab_media:
             "max_kata": "Kata Maksimum",
         },
         size_max=45,
+        template="plotly_dark",
     )
-    fig_scatter.update_layout(height=400, showlegend=False)
+    fig_scatter.update_layout(
+        height=400,
+        showlegend=False,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+    )
     st.plotly_chart(fig_scatter, use_container_width=True)
 
     # Insight 4
@@ -379,10 +402,15 @@ with tab_pola:
             pivot_hm,
             labels=dict(x="Jam Publikasi (WIB/UTC)", y="Hari", color="Volume Artikel"),
             title="Heatmap Pola Publikasi Berita (Hari vs Jam)",
-            color_continuous_scale="YlGnBu",
+            color_continuous_scale="Viridis",
             aspect="auto",
+            template="plotly_dark",
         )
-        fig_hm.update_layout(height=380)
+        fig_hm.update_layout(
+            height=380,
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+        )
         st.plotly_chart(fig_hm, use_container_width=True)
 
         # Insight 5
