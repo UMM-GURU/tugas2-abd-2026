@@ -21,15 +21,12 @@ def _execute_to_polars(
     params: Optional[List[object]] = None,
 ) -> pl.DataFrame:
     """Helper eksekusi kueri SQL berparameter DuckDB ke Polars DataFrame lintas versi."""
-    if params:
-        try:
-            return con.execute(sql, params).pl()
-        except (AttributeError, Exception):
-            return pl.from_arrow(con.execute(sql, params).arrow())
-    try:
-        return con.sql(sql).pl()
-    except (AttributeError, Exception):
-        return pl.from_arrow(con.execute(sql).arrow())
+    rel = con.execute(sql, params) if params else con.execute(sql)
+    if hasattr(rel, "pl"):
+        return rel.pl()
+    if hasattr(rel, "fetch_arrow_table"):
+        return pl.from_arrow(rel.fetch_arrow_table())
+    return pl.from_pandas(rel.df())
 
 
 def _build_news_where_clause(
@@ -276,7 +273,7 @@ def hitung_moving_average_polars(
         return df.with_columns(pl.lit(None).cast(pl.Float64).alias(f"ma_{window_size}d"))
     return df.with_columns(
         pl.col(col_name)
-        .rolling_mean(window_size=window_size, min_periods=1)
+        .rolling_mean(window_size=window_size, min_samples=1)
         .round(2)
         .alias(f"ma_{window_size}d")
     )
