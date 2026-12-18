@@ -1,31 +1,31 @@
 import duckdb
-import polars as pl
 import plotly.express as px
 import plotly.graph_objects as go
+import polars as pl
 import streamlit as st
 
 from src import queries as q
-from src.utils import format_angka_ringkas, muat_metrik_model
+from src import utils as u
 
-# Konfigurasi Halaman Streamlit
+# ==============================================================================
+# KONFIGURASI HALAMAN
+# ==============================================================================
 st.set_page_config(
     page_title="Dashboard Analitik Berita Indonesia",
-    page_icon="📊",
+    page_icon="📰",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-st.title("📊 Dashboard Analitik Ekosistem Berita Indonesia")
-st.markdown(
-    "Produk Data Interaktif — Tugas 2 Kuliah Analisis Big Data "
-    "(`RevaTrisdianto/indonesian-news-clean`)"
-)
+# ==============================================================================
+# KONEKSI & CACHING (PERFORMA & MEMORI)
+# ==============================================================================
 
 
-# --- Koneksi & Caching Query Engine DuckDB ---
 @st.cache_resource
 def get_duckdb_connection() -> duckdb.DuckDBPyConnection:
-    con = duckdb.connect(database=":memory:")
+    """Inisialisasi koneksi DuckDB in-memory satu kali dengan dukungan httpfs untuk hf://."""
+    con = duckdb.connect()
     try:
         con.execute("INSTALL httpfs; LOAD httpfs;")
     except Exception:
@@ -33,321 +33,401 @@ def get_duckdb_connection() -> duckdb.DuckDBPyConnection:
     return con
 
 
-@st.cache_data(ttl=3600, show_spinner="Memuat daftar filter dari DuckDB...")
-def load_opsi_filter() -> dict:
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_filter_options() -> dict:
     con = get_duckdb_connection()
     return q.query_opsi_filter(con)
 
 
-@st.cache_data(ttl=1800, show_spinner="Menjalankan agregasi DuckDB...")
-def load_and_aggregate_data(
-    sources: tuple[str, ...],
-    kanals: tuple[str, ...],
-    start_date: str,
-    end_date: str,
+@st.cache_data(ttl=600, show_spinner=False)
+def load_dashboard_data(
+    sources: tuple,
+    kanals: tuple,
+    date_range: tuple,
     keyword: str,
     interval: str,
-    window_ma: int,
 ) -> dict:
+    """Memuat seluruh agregasi ringan dari DuckDB secara ter-cache."""
     con = get_duckdb_connection()
     src_list = list(sources) if sources else None
-    kanal_list = list(kanals) if kanals else None
-    date_range = (start_date, end_date)
+    knl_list = list(kanals) if kanals else None
+    dt_range = date_range if date_range and len(date_range) == 2 else None
     kw = keyword.strip() if keyword else None
 
-    df_kpi = q.query_kpi_berita(
-        con, sources=src_list, kanals=kanal_list, date_range=date_range, keyword=kw
+    kpi = q.query_kpi_berita(con, sources=src_list, kanals=knl_list, date_range=dt_range, keyword=kw)
+    tren = q.query_tren_berita(
+        con, interval=interval, sources=src_list, kanals=knl_list, date_range=dt_range, keyword=kw
     )
-    df_tren = q.query_tren_berita(
-        con,
-        interval=interval,
-        sources=src_list,
-        kanals=kanal_list,
-        date_range=date_range,
-        keyword=kw,
-    )
-    df_tren = q.hitung_moving_average_polars(
-        df_tren, col_name="volume_artikel", window_size=window_ma
-    )
-    df_tren = q.deteksi_anomali_iqr_polars(df_tren, col_name="volume_artikel")
+    tren_ma = q.hitung_moving_average_polars(tren, col_name="volume_artikel", window_size=7)
+    tren_anom = q.deteksi_anomali_iqr_polars(tren_ma, col_name="volume_artikel", multiplier=1.5)
 
-    df_portal = q.query_perbandingan_portal(
-        con, sources=src_list, kanals=kanal_list, date_range=date_range, keyword=kw, top_n=12
+    portal = q.query_perbandingan_portal(
+        con, sources=src_list, kanals=knl_list, date_range=dt_range, keyword=kw, top_n=15
     )
-    df_kanal = q.query_distribusi_kanal(
-        con, sources=src_list, kanals=kanal_list, date_range=date_range, keyword=kw, top_n=10
+    kanal = q.query_distribusi_kanal(
+        con, sources=src_list, kanals=knl_list, date_range=dt_range, keyword=kw, top_n=10
     )
-    df_heatmap = q.query_heatmap_waktu_publikasi(
-        con, sources=src_list, kanals=kanal_list, date_range=date_range, keyword=kw
+    heatmap = q.query_heatmap_waktu_publikasi(
+        con, sources=src_list, kanals=knl_list, date_range=dt_range, keyword=kw
     )
-    df_sampel = q.query_sampel_artikel(
-        con, sources=src_list, kanals=kanal_list, date_range=date_range, keyword=kw, limit=100
+    sampel = q.query_sampel_artikel(
+        con, sources=src_list, kanals=knl_list, date_range=dt_range, keyword=kw, limit=100
     )
 
     return {
-        "kpi": df_kpi,
-        "tren": df_tren,
-        "portal": df_portal,
-        "kanal": df_kanal,
-        "heatmap": df_heatmap,
-        "sampel": df_sampel,
+        "kpi": kpi,
+        "tren": tren_anom,
+        "portal": portal,
+        "kanal": kanal,
+        "heatmap": heatmap,
+        "sampel": sampel,
     }
 
 
-try:
-    opsi = load_opsi_filter()
-except Exception as exc:
-    st.error(f"Gagal menghubungkan dataset Parquet: {exc}")
-    st.stop()
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_model_metrics() -> dict:
+    return u.muat_metrik_model("docs/model_metrics.json")
 
-# --- Sidebar Filters (4+ Kontrol Interaktif) ---
-st.sidebar.header("🔍 Filter Analisis")
 
-daftar_portal = opsi["sources"]
-portal_terpilih = st.sidebar.multiselect(
-    "1. Pilih Portal Media:",
-    options=daftar_portal,
-    default=daftar_portal[:5] if len(daftar_portal) >= 5 else daftar_portal,
+# ==============================================================================
+# HEADER & SIDEBAR FILTER (MINIMAL 3 WIDGET INTERAKTIF)
+# ==============================================================================
+st.title("📰 Dashboard Analitik Berita Indonesia")
+st.caption(
+    "Produk data skala besar berbasis DuckDB, Polars, dan HuggingFace Parquet "
+    "(`RevaTrisdianto/indonesian-news-clean`). Seluruh agregasi dijalankan di sisi backend."
 )
 
-daftar_kanal = opsi["kanals"]
-kanal_terpilih = st.sidebar.multiselect(
-    "2. Pilih Rubrik / Kanal:",
-    options=daftar_kanal,
-    default=[],
-    placeholder="Semua kanal berita",
-)
+opsi = load_filter_options()
+min_tgl = opsi["min_date"]
+max_tgl = opsi["max_date"]
 
-min_tgl, max_tgl = opsi["min_date"], opsi["max_date"]
-rentang_tgl = st.sidebar.date_input(
-    "3. Rentang Tanggal Publikasi:",
-    value=(min_tgl, max_tgl),
-    min_value=min_tgl,
-    max_value=max_tgl,
-)
-if isinstance(rentang_tgl, tuple) and len(rentang_tgl) == 2:
-    start_str, end_str = str(rentang_tgl[0]), str(rentang_tgl[1])
-else:
-    start_str, end_str = str(min_tgl), str(max_tgl)
+with st.sidebar:
+    st.header("🔍 Filter Eksplorasi")
 
-kata_kunci = st.sidebar.text_input(
-    "4. Kata Kunci Judul:",
-    value="",
-    placeholder="Contoh: ekonomi, pemilu, teknologi...",
-)
+    # Widget 1: Multiselect Portal Media
+    selected_sources = st.multiselect(
+        "Portal Media",
+        options=opsi["sources"],
+        default=[],
+        placeholder="Semua portal media",
+    )
 
-st.sidebar.divider()
-interval_opsi = st.sidebar.selectbox(
-    "5. Interval Tren Waktu:",
-    options=["Harian (DAY)", "Mingguan (WEEK)", "Bulanan (MONTH)"],
-    index=2,
-)
-interval_sql = interval_opsi.split("(")[1].replace(")", "")
+    # Widget 2: Multiselect Kanal / Rubrik
+    selected_kanals = st.multiselect(
+        "Kanal / Rubrik",
+        options=opsi["kanals"],
+        default=[],
+        placeholder="Semua kanal berita",
+    )
 
-window_ma = st.sidebar.slider(
-    "6. Jendela Moving Average:",
-    min_value=2,
-    max_value=14,
-    value=3,
-)
+    # Widget 3: Date Range Picker
+    selected_dates = st.date_input(
+        "Rentang Tanggal Publikasi",
+        value=(min_tgl, max_tgl),
+        min_value=min_tgl,
+        max_value=max_tgl,
+    )
 
-# Eksekusi Kueri Berparameter di DuckDB
-data = load_and_aggregate_data(
-    sources=tuple(portal_terpilih),
-    kanals=tuple(kanal_terpilih),
-    start_date=start_str,
-    end_date=end_str,
-    keyword=kata_kunci,
-    interval=interval_sql,
-    window_ma=window_ma,
-)
+    # Widget 4: Pencarian Kata Kunci Judul
+    keyword_input = st.text_input(
+        "Cari Kata Kunci Judul",
+        value="",
+        placeholder="Misal: ekonomi, pemilu, teknologi...",
+    )
 
-df_kpi: pl.DataFrame = data["kpi"]
-df_tren: pl.DataFrame = data["tren"]
-df_portal: pl.DataFrame = data["portal"]
-df_kanal: pl.DataFrame = data["kanal"]
-df_heatmap: pl.DataFrame = data["heatmap"]
-df_sampel: pl.DataFrame = data["sampel"]
-
-total_artikel = int(df_kpi["total_artikel"][0]) if not df_kpi.is_empty() else 0
-total_portal = int(df_kpi["total_portal"][0]) if not df_kpi.is_empty() else 0
-rata_kata = float(df_kpi["rata_kata"][0]) if not df_kpi.is_empty() else 0.0
-puncak_harian = int(df_kpi["puncak_harian"][0]) if not df_kpi.is_empty() else 0
-
-# --- KPI Metric Cards ---
-col1, col2, col3, col4 = st.columns(4)
-
-col1.metric("Total Artikel Terfilter", format_angka_ringkas(total_artikel), f"{total_artikel:,} berita")
-col2.metric("Portal Media Aktif", f"{total_portal}")
-col3.metric("Rata-rata Panjang Kata", f"{rata_kata:.1f} kata")
-col4.metric("Puncak Publikasi Harian", format_angka_ringkas(puncak_harian))
-
-# --- Tab Layout (Mengikuti Struktur Template Dosen) ---
-tab1, tab2, tab3 = st.tabs(
-    ["📈 Analisis Temporal", "📊 Distribusi & Komposisi", "📋 Tabel Data & Model"]
-)
-
-with tab1:
-    st.subheader("Tren Volume Publikasi dan Rata-rata Bergerak (Moving Average)")
-    if total_artikel > 0 and not df_tren.is_empty():
-        tren_pd = df_tren.to_pandas()
-        ma_col = f"ma_{window_ma}d"
-
-        fig_tren = go.Figure()
-        fig_tren.add_trace(
-            go.Scatter(
-                x=tren_pd["periode_waktu"],
-                y=tren_pd["volume_artikel"],
-                mode="lines+markers",
-                name="Volume Artikel",
-                line=dict(color="#93c5fd", width=1.5),
-            )
-        )
-        fig_tren.add_trace(
-            go.Scatter(
-                x=tren_pd["periode_waktu"],
-                y=tren_pd[ma_col],
-                mode="lines",
-                name=f"Tren {window_ma} Periode (MA)",
-                line=dict(color="#1d4ed8", width=2.5),
-            )
-        )
-
-        outliers = tren_pd[tren_pd["is_outlier"]]
-        if not outliers.empty:
-            fig_tren.add_trace(
-                go.Scatter(
-                    x=outliers["periode_waktu"],
-                    y=outliers["volume_artikel"],
-                    mode="markers",
-                    name="Lonjakan Anomali (IQR)",
-                    marker=dict(color="#dc2626", size=10, symbol="diamond"),
-                )
-            )
-
-        fig_tren.update_layout(
-            template="plotly_white",
-            hovermode="x unified",
-            xaxis=dict(rangeslider=dict(visible=True), title="Periode Publikasi"),
-            yaxis=dict(title="Jumlah Artikel"),
-        )
-        st.plotly_chart(fig_tren, use_container_width=True)
-
-        st.subheader("Pola Jam & Hari Publikasi Redaksi (Heatmap)")
-        if not df_heatmap.is_empty():
-            nama_hari = {
-                0: "Minggu",
-                1: "Senin",
-                2: "Selasa",
-                3: "Rabu",
-                4: "Kamis",
-                5: "Jumat",
-                6: "Sabtu",
-            }
-            heat_pd = df_heatmap.to_pandas()
-            heat_pd["hari"] = heat_pd["hari_ke"].map(nama_hari)
-            pivot_heat = (
-                heat_pd.pivot(index="hari", columns="jam", values="volume_artikel")
-                .reindex(["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"])
-                .fillna(0)
-            )
-            fig_heat = px.imshow(
-                pivot_heat,
-                labels=dict(x="Jam Publikasi (00-23 WIB)", y="Hari", color="Volume Berita"),
-                color_continuous_scale="Blues",
-                aspect="auto",
-            )
-            fig_heat.update_layout(template="plotly_white")
-            st.plotly_chart(fig_heat, use_container_width=True)
-    else:
-        st.warning("Tidak ada data yang cocok dengan kombinasi filter terpilih.")
-
-with tab2:
-    if total_artikel > 0:
-        c_kiri, c_kanan = st.columns(2)
-
-        with c_kiri:
-            st.subheader("Produktivitas Top Portal Media")
-            if not df_portal.is_empty():
-                portal_pd = df_portal.to_pandas().sort_values("total_artikel", ascending=True)
-                fig_bar = px.bar(
-                    portal_pd,
-                    x="total_artikel",
-                    y="source",
-                    orientation="h",
-                    text="total_artikel",
-                    color="rata_kata",
-                    color_continuous_scale="Blues",
-                    labels={
-                        "total_artikel": "Jumlah Artikel",
-                        "source": "Portal Media",
-                        "rata_kata": "Rata-rata Kata",
-                    },
-                    template="plotly_white",
-                )
-                fig_bar.update_traces(texttemplate="%{text:,}", textposition="outside")
-                st.plotly_chart(fig_bar, use_container_width=True)
-
-        with c_kanan:
-            st.subheader("Proporsi Rubrik / Kanal Berita")
-            if not df_kanal.is_empty():
-                fig_pie = px.pie(
-                    df_kanal.to_pandas(),
-                    names="kanal",
-                    values="jumlah_artikel",
-                    hole=0.4,
-                    template="plotly_white",
-                )
-                fig_pie.update_traces(textposition="inside", textinfo="percent+label")
-                st.plotly_chart(fig_pie, use_container_width=True)
-
-        st.subheader("Sebaran Panjang Artikel (Kuartil Kata) per Portal")
-        if not df_portal.is_empty():
-            portal_q = df_portal.to_pandas()
-            fig_box = go.Figure()
-            fig_box.add_trace(
-                go.Box(
-                    x=portal_q["source"],
-                    q1=portal_q["q1_kata"],
-                    median=portal_q["median_kata"],
-                    q3=portal_q["q3_kata"],
-                    lowerfence=portal_q["q1_kata"],
-                    upperfence=portal_q["max_kata"],
-                    name="Distribusi Panjang Kata",
-                    marker_color="#1d4ed8",
-                )
-            )
-            fig_box.update_layout(
-                template="plotly_white",
-                xaxis_title="Portal Media",
-                yaxis_title="Jumlah Kata per Artikel",
-            )
-            st.plotly_chart(fig_box, use_container_width=True)
-    else:
-        st.warning("Tidak ada data yang cocok dengan kombinasi filter terpilih.")
-
-with tab3:
-    st.subheader("Cuplikan Data Terstruktur (Maksimal 100 Baris Terfilter)")
-    if not df_sampel.is_empty():
-        sampel_pd = df_sampel.to_pandas()
-        st.dataframe(sampel_pd, use_container_width=True, hide_index=True)
-
-        st.download_button(
-            label="⬇️ Unduh Cuplikan CSV",
-            data=sampel_pd.to_csv(index=False).encode("utf-8"),
-            file_name="cuplikan_berita_terfilter.csv",
-            mime="text/csv",
-        )
-    else:
-        st.warning("Tidak ada artikel yang ditemukan untuk filter saat ini.")
+    # Widget 5: Interval Agregasi Tren
+    interval_opsi = st.radio(
+        "Granularitas Tren Waktu",
+        options=["DAY", "WEEK", "MONTH"],
+        index=0,
+        horizontal=True,
+    )
 
     st.divider()
-    st.subheader("Evaluasi Analitik Lanjutan (Deteksi Lonjakan Berita)")
-    metrik = muat_metrik_model()
+    st.info(
+        "💡 **Tips Performa:** Data mentah (700+ MB) tidak dimuat langsung. "
+        "Aplikasi membaca Parquet terkompresi (~7,4 MB) dengan cache aktif."
+    )
+
+# Normalisasi rentang tanggal jika user baru memilih 1 tanggal
+if isinstance(selected_dates, tuple) and len(selected_dates) == 2:
+    date_range_param = (str(selected_dates[0]), str(selected_dates[1]))
+elif isinstance(selected_dates, tuple) and len(selected_dates) == 1:
+    date_range_param = (str(selected_dates[0]), str(selected_dates[0]))
+else:
+    date_range_param = (str(min_tgl), str(max_tgl))
+
+# ==============================================================================
+# PEMUATAN DATA & PENANGANAN HASIL KOSONG
+# ==============================================================================
+data = load_dashboard_data(
+    sources=tuple(selected_sources),
+    kanals=tuple(selected_kanals),
+    date_range=date_range_param,
+    keyword=keyword_input,
+    interval=interval_opsi,
+)
+
+kpi_df = data["kpi"]
+total_artikel = int(kpi_df["total_artikel"][0] or 0)
+
+if total_artikel == 0:
+    st.warning(
+        "Tidak ada artikel berita yang cocok dengan kombinasi filter saat ini. "
+        "Silakan longgarkan filter **Portal Media**, **Kanal**, **Rentang Tanggal**, atau **Kata Kunci** di sidebar."
+    )
+    st.stop()
+
+# ==============================================================================
+# BARIS KARTU KPI (st.metric)
+# ==============================================================================
+total_portal = int(kpi_df["total_portal"][0] or 0)
+rata_kata = float(kpi_df["rata_kata"][0] or 0.0)
+puncak_harian = int(kpi_df["puncak_harian"][0] or 0)
+
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("Total Artikel Terfilter", u.format_angka_ringkas(total_artikel))
+k2.metric("Jumlah Portal Aktif", f"{total_portal} portal")
+k3.metric("Rata-rata Panjang Artikel", f"{rata_kata:.1f} kata")
+k4.metric("Puncak Publikasi Harian", u.format_angka_ringkas(puncak_harian))
+
+st.divider()
+
+# ==============================================================================
+# TAB VISUALISASI & NARASI INSIGHT (6 GRAFIK, 5 JENIS, 6 NARASI)
+# ==============================================================================
+tab_tren, tab_media, tab_pola, tab_model = st.tabs([
+    "📈 Tren & Anomali Waktu",
+    "🏢 Komparasi Portal & Kanal",
+    "🕒 Pola Jam & Sampel Artikel",
+    "🤖 Evaluasi Model & Ringkasan Insight",
+])
+
+# ------------------------------------------------------------------------------
+# TAB 1: TREN & ANOMALI WAKTU
+# ------------------------------------------------------------------------------
+with tab_tren:
+    st.subheader("Tren Volume Publikasi & Deteksi Lonjakan")
+    tren_pd = data["tren"].to_pandas()
+
+    # GRAFIK 1: Line + Scatter Anomaly Chart
+    fig_tren = go.Figure()
+    fig_tren.add_trace(
+        go.Scatter(
+            x=tren_pd["periode_waktu"],
+            y=tren_pd["volume_artikel"],
+            mode="lines",
+            name="Volume Artikel",
+            line=dict(color="#2563EB", width=2),
+            fill="tozeroy",
+            fillcolor="rgba(37, 99, 235, 0.12)",
+        )
+    )
+    fig_tren.add_trace(
+        go.Scatter(
+            x=tren_pd["periode_waktu"],
+            y=tren_pd["ma_7d"],
+            mode="lines",
+            name="Moving Average (7 periode)",
+            line=dict(color="#F59E0B", width=2, dash="dash"),
+        )
+    )
+    outliers_pd = tren_pd[tren_pd["is_outlier"]]
+    if not outliers_pd.empty:
+        fig_tren.add_trace(
+            go.Scatter(
+                x=outliers_pd["periode_waktu"],
+                y=outliers_pd["volume_artikel"],
+                mode="markers",
+                name="Lonjakan Anomali (IQR)",
+                marker=dict(color="#DC2626", size=8, symbol="diamond"),
+            )
+        )
+    fig_tren.update_layout(
+        title="Tren Volume Publikasi Berita dan Titik Anomali",
+        xaxis_title="Periode Waktu",
+        yaxis_title="Jumlah Artikel",
+        hovermode="x unified",
+        height=420,
+    )
+    st.plotly_chart(fig_tren, use_container_width=True)
+
+    # Insight 1
+    jml_anomali = len(outliers_pd)
+    if not tren_pd.empty:
+        idx_max = tren_pd["volume_artikel"].idxmax()
+        tgl_max = str(tren_pd.loc[idx_max, "periode_waktu"])[:10]
+        vol_max = int(tren_pd.loc[idx_max, "volume_artikel"])
+        st.markdown(
+            f"**Insight 1 (Dinamika Publikasi & Lonjakan):** Berdasarkan filter aktif, puncak volume publikasi "
+            f"terjadi pada periode **{tgl_max}** dengan **{vol_max:,}** artikel. Metode IQR mendeteksi "
+            f"**{jml_anomali} titik anomali** yang umumnya bertepatan dengan peristiwa besar nasional atau "
+            f"lonjakan siklus pemberitaan."
+        )
+
+    # GRAFIK 2: Bar Chart Rata-rata Panjang Artikel per Periode
+    fig_kata_tren = px.bar(
+        tren_pd,
+        x="periode_waktu",
+        y="rata_kata",
+        title="Rata-rata Panjang Artikel per Periode Waktu",
+        labels={"periode_waktu": "Periode Waktu", "rata_kata": "Rata-rata Jumlah Kata"},
+        color_discrete_sequence=["#0EA5E9"],
+    )
+    fig_kata_tren.update_layout(height=360)
+    st.plotly_chart(fig_kata_tren, use_container_width=True)
+
+    # Insight 2
+    st.markdown(
+        f"**Insight 2 (Konsistensi Kedalaman Artikel):** Rata-rata panjang artikel pada periode terpilih "
+        f"berada di kisaran **{rata_kata:.1f} kata**. Stabilitas tinggi pada grafik ini menunjukkan bahwa "
+        f"standar penulisan berita di portal-portal besar cenderung seragam meskipun volume harian berubah."
+    )
+
+# ------------------------------------------------------------------------------
+# TAB 2: KOMPARASI PORTAL & KANAL
+# ------------------------------------------------------------------------------
+with tab_media:
+    portal_pd = data["portal"].to_pandas()
+    kanal_pd = data["kanal"].to_pandas()
+
+    col_left, col_right = st.columns(2)
+
+    with col_left:
+        # GRAFIK 3: Horizontal Bar Chart Produktivitas Portal
+        fig_portal = px.bar(
+            portal_pd.sort_values("total_artikel", ascending=True),
+            x="total_artikel",
+            y="source",
+            orientation="h",
+            title="Top Portal Media Berdasarkan Total Artikel",
+            labels={"total_artikel": "Jumlah Artikel", "source": "Portal Media"},
+            color="rata_kata",
+            color_continuous_scale="Blues",
+        )
+        fig_portal.update_layout(height=430)
+        st.plotly_chart(fig_portal, use_container_width=True)
+
+    with col_right:
+        # GRAFIK 4: Donut Chart Distribusi Kanal
+        fig_kanal = px.pie(
+            kanal_pd,
+            values="jumlah_artikel",
+            names="kanal",
+            title="Proporsi Berita Berdasarkan Kanal / Rubrik",
+            hole=0.45,
+            color_discrete_sequence=px.colors.qualitative.Set2,
+        )
+        fig_kanal.update_traces(textposition="inside", textinfo="percent+label")
+        fig_kanal.update_layout(height=430)
+        st.plotly_chart(fig_kanal, use_container_width=True)
+
+    # Insight 3
+    if not portal_pd.empty and not kanal_pd.empty:
+        top_portal_nama = portal_pd.iloc[0]["source"]
+        top_portal_jml = int(portal_pd.iloc[0]["total_artikel"])
+        top_kanal_nama = kanal_pd.iloc[0]["kanal"]
+        top_kanal_pct = float(kanal_pd.iloc[0]["persentase"])
+        st.markdown(
+            f"**Insight 3 (Dominasi Portal & Kanal):** Portal **`{top_portal_nama}`** menjadi kontributor "
+            f"terbesar dengan **{top_portal_jml:,} artikel**. Dari sisi rubrik, kanal **`{top_kanal_nama}`** "
+            f"mendominasi pemberitaan sebesar **{top_kanal_pct:.1f}%** dari total populasi terfilter."
+        )
+
+    # GRAFIK 5: Scatter / Bubble Chart Produktivitas vs Kedalaman Artikel
+    fig_scatter = px.scatter(
+        portal_pd,
+        x="total_artikel",
+        y="rata_kata",
+        size="max_kata",
+        color="source",
+        hover_name="source",
+        title="Hubungan Produktivitas Portal vs Rata-rata Panjang Artikel",
+        labels={
+            "total_artikel": "Total Artikel (Produktivitas)",
+            "rata_kata": "Rata-rata Jumlah Kata (Kedalaman)",
+            "max_kata": "Kata Maksimum",
+        },
+        size_max=45,
+    )
+    fig_scatter.update_layout(height=400, showlegend=False)
+    st.plotly_chart(fig_scatter, use_container_width=True)
+
+    # Insight 4
+    st.markdown(
+        "**Insight 4 (Strategi Redaksi — Cepat vs Mendalam):** Portal yang berada di sisi kanan bawah grafik "
+        "scatter mengutamakan kecepatan publikasi (*breaking news*) dengan artikel lebih singkat, sedangkan "
+        "portal di bagian atas cenderung menyajikan liputan lebih panjang atau analitis."
+    )
+
+# ------------------------------------------------------------------------------
+# TAB 3: POLA JAM & SAMPEL ARTIKEL
+# ------------------------------------------------------------------------------
+with tab_pola:
+    hm_pd = data["heatmap"].to_pandas()
+    nama_hari = {0: "Minggu", 1: "Senin", 2: "Selasa", 3: "Rabu", 4: "Kamis", 5: "Jumat", 6: "Sabtu"}
+    if not hm_pd.empty:
+        hm_pd["hari"] = hm_pd["hari_ke"].map(nama_hari)
+        pivot_hm = (
+            hm_pd.pivot_table(index="hari", columns="jam", values="volume_artikel", fill_value=0)
+            .reindex(["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"], fill_value=0)
+        )
+
+        # GRAFIK 6: Heatmap Hari x Jam Publikasi
+        fig_hm = px.imshow(
+            pivot_hm,
+            labels=dict(x="Jam Publikasi (WIB/UTC)", y="Hari", color="Volume Artikel"),
+            title="Heatmap Pola Publikasi Berita (Hari vs Jam)",
+            color_continuous_scale="YlGnBu",
+            aspect="auto",
+        )
+        fig_hm.update_layout(height=380)
+        st.plotly_chart(fig_hm, use_container_width=True)
+
+        # Insight 5
+        st.markdown(
+            "**Insight 5 (Siklus Jam Sibuk Redaksi):** Heatmap memperlihatkan konsentrasi publikasi tertinggi "
+            "pada jam kerja aktif dan hari kerja (Senin–Jumat), yang mencerminkan jadwal kerja ruang redaksi "
+            "serta puncak konsumsi berita harian masyarakat."
+        )
+
+    st.subheader("Pratinjau Artikel Terfilter (Maksimal 100 Baris Terbaru)")
+    sampel_pd = data["sampel"].to_pandas()
+    st.dataframe(
+        sampel_pd,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "url": st.column_config.LinkColumn("Tautan Asli", display_text="Buka Artikel"),
+            "jumlah_kata": st.column_config.NumberColumn("Jumlah Kata", format="%d"),
+        },
+    )
+
+# ------------------------------------------------------------------------------
+# TAB 4: EVALUASI MODEL & RINGKASAN INSIGHT
+# ------------------------------------------------------------------------------
+with tab_model:
+    st.subheader("Evaluasi Model Deteksi Anomali Lonjakan Volume Berita")
+    metrik = load_model_metrics()
+
     if metrik:
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Precision", f"{metrik.get('precision', 0):.2f}")
         m2.metric("Recall", f"{metrik.get('recall', 0):.2f}")
         m3.metric("F1-Score", f"{metrik.get('f1_score', 0):.2f}")
-        m4.metric("Ambang P95 Harian", f"{metrik.get('ambang_p95_harian', 0)} berita")
-        st.caption(f"Model: {metrik.get('model', '-')}")
+        m4.metric("Ambang P95 Harian", f"{metrik.get('ambang_p95_harian', 0):.0f} artikel")
+
+        st.json(metrik)
+
+        # Insight 6 (Hasil Model)
+        st.markdown(
+            f"**Insight 6 (Evaluasi Model Analitik Lanjutan):** Model *{metrik.get('model', 'Rolling Z-Score')}* "
+            f"mencapai **F1-Score {metrik.get('f1_score', 0):.2f}** terhadap lonjakan ekstrem persentil ke-95 "
+            f"({metrik.get('true_positive', 0)} *True Positive*, {metrik.get('false_positive', 0)} *False Positive*, "
+            f"dan {metrik.get('false_negative', 0)} *False Negative*). Nilai ini menunjukkan bahwa lonjakan berita "
+            f"tidak selalu simetris terhadap rata-rata 14 hari terakhir sehingga ambang batas dinamis dapat "
+            f"ditingkatkan lebih lanjut dengan fitur musiman mingguan."
+        )
+    else:
+        st.info("File `docs/model_metrics.json` belum ditemukan. Jalankan `python scripts/build_dataset.py` terlebih dahulu.")
