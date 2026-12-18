@@ -441,15 +441,36 @@ with tab_model:
 
     if metrik:
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Precision", f"{metrik.get('precision', 0):.2f}")
-        m2.metric("Recall", f"{metrik.get('recall', 0):.2f}")
-        m3.metric("F1-Score", f"{metrik.get('f1_score', 0):.2f}")
-        m4.metric("Ambang P95 Harian", f"{metrik.get('ambang_p95_harian', 0):.0f} artikel")
+        m1.metric("Precision", f"{metrik.get('precision', 0):.2f}", "True Positive Rate")
+        m2.metric("Recall", f"{metrik.get('recall', 0):.2f}", "Sensitivity / Coverage")
+        m3.metric("F1-Score", f"{metrik.get('f1_score', 0):.2f}", "Harmonic Mean")
+        m4.metric("Ambang P95 Harian", f"{metrik.get('ambang_p95_harian', 0):,.0f}", "artikel / hari")
 
-        st.json(metrik)
+        st.markdown("#### Detail Parameter & Hasil Deteksi")
+        detail_df = {
+            "Parameter": [
+                "Nama Model",
+                "Total Artikel Bersih",
+                "Ukuran Dataset Parquet",
+                "Ambang Batas P95",
+                "True Positives (TP)",
+                "False Positives (FP)",
+                "False Negatives (FN)",
+            ],
+            "Nilai": [
+                str(metrik.get("model", "-")),
+                f"{metrik.get('total_baris_bersih', 0):,} berita",
+                f"{metrik.get('ukuran_parquet_mb', 0):.2f} MB",
+                f"{metrik.get('ambang_p95_harian', 0):,} artikel / hari",
+                f"{metrik.get('true_positive', 0)}",
+                f"{metrik.get('false_positive', 0)}",
+                f"{metrik.get('false_negative', 0)}",
+            ],
+        }
+        st.dataframe(detail_df, use_container_width=True, hide_index=True)
 
         # Insight 6 (Hasil Model)
-        st.markdown(
+        st.info(
             f"**Insight 6 (Evaluasi Model Analitik Lanjutan):** Model *{metrik.get('model', 'Rolling Z-Score')}* "
             f"mencapai **F1-Score {metrik.get('f1_score', 0):.2f}** terhadap lonjakan ekstrem persentil ke-95 "
             f"({metrik.get('true_positive', 0)} *True Positive*, {metrik.get('false_positive', 0)} *False Positive*, "
