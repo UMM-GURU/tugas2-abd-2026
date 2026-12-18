@@ -6,6 +6,9 @@ textColor = "#F8FAFC"
 font = "sans serif"
 
 [server]
-headless = false
+headless = true
 enableCORS = false
 enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
