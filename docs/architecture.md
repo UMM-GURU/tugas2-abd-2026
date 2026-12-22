@@ -2,6 +2,7 @@
 
 **Mata Kuliah:** Analisis Big Data
 **Nama:** Muhammad Althof Taqiyyuddin (202310370311023)
+**Akun GitHub:** `@malthoft`
 **Topik / Judul Produk Data:** Dashboard Analitik Isu Nasional Indonesia (Berita Politik & Bencana)
 
 ---
@@ -10,32 +11,23 @@
 
 ### 1.1 Latar Belakang
 
-Setiap hari ribuan artikel berita nasional terbit di ribuan portal Indonesia,
-membahas isu politik, pemerintahan, hingga bencana alam. Volume ini jauh melampaui
-kemampuan pembaca biasa untuk mengikuti. Informasi penting — misal lonjakan
-pemberitaan bencana di satu kota, atau dominasi satu isu pada periode tertentu —
-terkubur di bawah banjir artikel lain dan hanya bisa ditemukan jika seseorang
-membuka portal satu per satu secara manual.
+Setiap hari ribuan artikel berita nasional terbit di ribuan portal Indonesia, membahas isu politik, pemerintahan, ekonomi daerah, kriminalitas, hingga bencana alam. Volume ini jauh melampaui kemampuan pembaca biasa untuk mengikuti secara manual. Informasi penting — misalnya lonjakan pemberitaan bencana di satu kota, konsentrasi portal penerbit, atau hari anomali lonjakan berita — terkubur di bawah ratusan ribu artikel lain.
 
 ### 1.2 Tujuan Produk Data
 
-Membangun **dashboard interaktif** yang menyajikan potret pemberitaan nasional dari
-640.000 artikel (542 MB) sehingga pengguna dapat memotong data dari berbagai sudut —
-waktu, wilayah, jenis isu, portal — tanpa menulis kueri sendiri. Secara spesifik,
-dashboard menjawab tiga pertanyaan:
+Membangun **dashboard analitik interaktif** berbasis web di atas **640.000 artikel (542,4 MB)** agar pengguna dapat mengeksplorasi pola pemberitaan berdasarkan waktu, wilayah, jenis isu, dan portal secara cepat tanpa menulis kueri SQL sendiri. Dashboard menjawab empat pertanyaan analitik utama:
 
-1. **Kapan** volume pemberitaan naik/turun, dan kapan terjadi lonjakan nyata (bukan
-   sekadar kebisingan harian)?
-2. **Apa** komposisi jenis isu (politik vs bencana vs lainnya) dan portal mana yang
-   paling dominan (kurva Pareto)?
-3. **Di mana** wilayah (kab/kota) yang paling banyak diberitakan?
+1. **Kapan** volume pemberitaan naik/turun, dan kapan terjadi lonjakan nyata dibandingkan tren rata-rata bergerak 7 hari (MA-7)?
+2. **Apa** komposisi jenis isu nasional dan seberapa terkonsentrasi distribusi penerbit (kurva Pareto portal)?
+3. **Di mana** kabupaten/kota dengan intensitas pemberitaan tertinggi?
+4. **Bagaimana** proyeksi volume jangka pendek dan hari mana saja yang terdeteksi sebagai **anomali** secara statistik/ML?
 
 ### 1.3 Target Pengguna
 
-- **Analis media & peneliti komunikasi** — melihat pola pemberitaan antarwilayah/portal.
-- **Jurnalis & redaksi** — mengetahui isu yang sedang naik daun di daerah tertentu.
-- **Pemangku kebijakan daerah** — memantau seberapa sering wilayahnya diberitakan.
-- **Mahasiswa & masyarakat umum** — menjelajahi lanskap berita nasional secara mandiri.
+- **Analis media & peneliti komunikasi** — mengamati pola pemberitaan lintas wilayah dan portal.
+- **Jurnalis & redaksi** — memantau isu yang sedang menguat di daerah tertentu.
+- **Pemangku kebijakan daerah** — melihat frekuensi liputan terhadap kabupaten/kota masing-masing.
+- **Mahasiswa & masyarakat umum** — menjelajahi lanskap berita nasional secara transparan.
 
 ---
 
@@ -45,31 +37,14 @@ dashboard menjawab tiga pertanyaan:
 |-----------|------------|
 | **Nama Dataset** | Indonesian Political News Clean |
 | **Sumber Resmi** | <https://huggingface.co/datasets/ardimardiana/indonesian-political-news-clean> |
-| **Revisi** | Revisi dipatok (pinned) agar isi data tidak berubah sewaktu-waktu |
-| **Format Bersih** | Parquet (ZSTD) — `data/processed/berita_politik_640rb.parquet` |
-| **Ukuran Data** | ± **542 MB**, **640.000 baris** (memenuhi syarat >500 MB) |
-| **Baris Valid** | 622.433 setelah filter `news_date` 2024–2026 |
-| **Dimensi Temporal** | `news_date` (rentang 2024 – 2026, sudah dibersihkan) |
-| **Kolom Kunci** | `news_title`, `news_source`, `news_hostname`, `news_date`, `news_text`, `news_tags`, `news_kabkot` |
+| **Dataset Olahan (HF Datasets)** | <https://huggingface.co/datasets/althof/tugas2-data> |
+| **URI DuckDB Remote** | `hf://datasets/althof/tugas2-data/berita_politik_640rb.parquet` |
+| **Format Bersih** | Parquet (ZSTD) — `data/processed/berita_politik_640rb.parquet` (lokal, di-gitignore) |
+| **Ukuran Data** | **542,4 MB**, **640.000 baris** (memenuhi syarat >500 MB) |
+| **Baris Valid** | **622.433** (2024–2026) · **622.273** pada rentang default 2025–2026 |
+| **Kolom Kunci** | `news_title`, `news_hostname`, `news_date`, `news_kabkot` |
 
-Kolom `news_kabkot` dipakai sebagai **dimensi wilayah**, `news_hostname` / `news_source`
-sebagai **portal penerbit**, `news_date` sebagai **dimensi temporal**, dan `news_text`
-sebagai sumber metrik panjang artikel.
-
-> **Catatan penting soal `news_intent`:** kolom ini **tidak dipakai** sebagai kategori
-> isu. Hasil inspeksi menunjukkan nilainya sangat kotor — hampir seluruh 640.000 baris
-> berupa **string JSON bertingkat dan rusak** (638.656 nilai unik, tidak dapat di-parse
-> sebagai kategori bersih). Memakainya akan menghasilkan kategori sampah.
->
-> Sebagai gantinya, **kategori isu dibangun sendiri dari judul berita** melalui
-> pencocokan kata kunci (keyword matching) pada `news_title`, dipetakan ke 6 kategori:
-> `Bencana`, `Politik`, `Kriminal`, `Ekonomi/APBD`, `Olahraga`, `Sosial/Budaya`, `Lainnya`.
-> Pendekatan ini transparan dan dapat direproduksi.
-
-Dataset ini sama dengan yang dipakai pada Tugas 1 (`tugas1-abd-2026`); hasil pembersihan
-Tugas 1 menjadi input dashboard Tugas 2. Dataset bersih juga dipublikasikan sebagai
-[althof/tugas2-data](https://huggingface.co/datasets/althof/tugas2-data) agar dapat
-diunduh otomatis saat deployment (lihat §3.4).
+> **Catatan kualitas data (`news_intent`):** Kolom `news_intent` dari sumber asli berupa string JSON bertingkat yang rusak (638.656 nilai unik) sehingga **tidak dipakai**. Kategori isu dibangun ulang secara deterministik melalui pencocokan kata kunci pada `news_title` menjadi 6 kategori (`Bencana`, `Politik`, `Kriminal`, `Ekonomi/APBD`, `Olahraga`, `Sosial/Budaya`) + `Lainnya`.
 
 ---
 
@@ -78,64 +53,59 @@ diunduh otomatis saat deployment (lihat §3.4).
 ### 3.1 Arsitektur Lapisan
 
 ```text
-┌─────────────────────────────────────────────────────────────────┐
-│  LAPISAN DATA                                                   │
-│  Parquet 640rb baris / 542MB                                    │
-│  • Lokal dev : data/processed/berita_politik_640rb.parquet      │
-│  • Deploy    : HuggingFace Datasets althof/tugas2-data          │
-└────────────────────────────────┬────────────────────────────────┘
-                                 │ DuckDB read_parquet (lazy)
-                                 ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  LAPISAN ANALITIK — DuckDB In-Process (tidak perlu server DB)   │
-│  VIEW `berita` + agregasi SQL + filter berparameter             │
-└────────────────────────────────┬────────────────────────────────┘
-                                 │ DataFrame Polars (ringkasan kecil)
-                                 ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  LAPISAN CACHE — Streamlit @st.cache_resource / @st.cache_data  │
-└────────────────────────────────┬────────────────────────────────┘
-                                 │
-                                 ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  LAPISAN UI — Streamlit                                          │
-│  Sidebar filter (form) → 4 KPI + 4 Tab → Plotly + unduh CSV      │
-└─────────────────────────────────────────────────────────────────┘
-                                 │
-                                 ▼
-                 HuggingFace Spaces (SDK Streamlit, live web app)
+┌──────────────────────────────────────────────────────────────────────┐
+│  LAPISAN DATA                                                        │
+│  Parquet Olahan: 640.000 baris / 542,4 MB (ZSTD)                     │
+│  • Cloud/Docker : hf://datasets/althof/tugas2-data/...parquet        │
+│  • Lokal (dev)  : data/processed/berita_politik_640rb.parquet        │
+└──────────────────────────────────┬───────────────────────────────────┘
+                                   │ DuckDB read_parquet(?) + column pruning
+                                   ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│  LAPISAN ANALITIK — DuckDB In-Process (src/queries.py & analitik.py) │
+│  • Materialisasi 6 kolom ringan (tanpa news_text 500 MB) → ~115 MB   │
+│  • Kueri SQL berparameter (?) untuk KPI, tren, isu, Pareto, wilayah  │
+│  • Model ML: Regresi Lag (peramalan) + Isolation Forest (anomali)    │
+└──────────────────────────────────┬───────────────────────────────────┘
+                                   │ DataFrame Polars (ringkasan kecil)
+                                   ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│  LAPISAN CACHE — Streamlit @st.cache_resource / @st.cache_data       │
+└──────────────────────────────────┬───────────────────────────────────┘
+                                   │
+                                   ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│  LAPISAN UI — Streamlit + Plotly (app.py)                            │
+│  Sidebar filter (st.form) → 4 KPI + 5 Tab + Narasi Insight + CSV     │
+└──────────────────────────────────┬───────────────────────────────────┘
+                                   │ Auto-deploy dari branch main
+                                   ▼
+         Streamlit Community Cloud (https://althof-tugas2-abd-2026.streamlit.app)
+         + GitHub Actions: CI lint/pytest & Cron Keep-Alive tiap 6 jam
 ```
 
-### 3.2 Aliran Data Ringkas
+### 3.2 Aliran Data & CI/CD Ringkas
 
 ```mermaid
 flowchart TD
-    A[Parquet 640rb / 542MB<br/>lokal atau HuggingFace Datasets] -->|DuckDB read_parquet| B[DuckDB In-Process Engine]
-    B -->|VIEW + filter berparameter| C[Agregasi SQL: KPI, tren, distribusi, Pareto]
-    C -->|DataFrame Polars kecil| D[Streamlit Cache Layer]
-    D --> E[UI Streamlit: sidebar filter + 4 KPI + 5 tab]
-    E --> F[Plotly Charts + unduh CSV]
-    F --> G[Streamlit Community Cloud<br/>auto-deploy dari GitHub, live]
+    A[Parquet 640rb / 542 MB<br/>HF Datasets hf:// atau Lokal] -->|DuckDB read_parquet + column pruning| B[DuckDB In-Process<br/>src/queries.py]
+    B -->|SQL berparameter ?| C[Agregasi KPI, Tren, Isu, Pareto, Wilayah]
+    B -->|Deret Harian Padat| D[Analitik Lanjutan<br/>src/analitik.py]
+    C -->|DataFrame Polars Ringkas| E[Streamlit Cache Layer]
+    D -->|Metrik Evaluasi & Prediksi| E
+    E --> F[Streamlit UI: 4 KPI + 5 Tab + Narasi Insight]
+    F --> G[Streamlit Community Cloud<br/>Auto-deploy dari main]
+    H[GitHub Actions Cron 6 Jam<br/>Playwright Headless] -->|Jaga App Tetap Aktif| G
 ```
 
-### 3.3 Pembentukan Kolom Turunan `isu`
+### 3.3 Strategi Hemat Memori (Penting untuk Batas ~1 GB Streamlit Cloud)
 
-Kolom kategori isu **tidak** berasal dari `news_intent` (rusak). Ia dihasilkan pada
-langkah pembersihan (Tugas 1): setiap artikel dicocokkan dengan daftar kata kunci pada
-`news_title` dan dipetakan ke topik utama. Hasilnya kolom `isu` bersih berjumlah sedikit
-nilai — cocok untuk `multiselect` dan agregasi.
-
-### 3.4 Mekanisme Data Saat Deployment
-
-Berkas Parquet 542 MB **tidak ikut** repository Git (di-gitignore agar repo tetap
-ringan). Mekanisme penyediaan data:
-
-- **Lokal (dev):** jalankan `python src/download_dataset.py` sekali untuk mengunduh
-  dan menyusun Parquet bersih ke `data/processed/`.
-- **HuggingFace Spaces (deploy):** saat aplikasi pertama berjalan, fungsi
-  `pipeline.py::_pastikan_parquet()` memeriksa keberadaan file lokal. Jika absen,
-  Parquet diunduh otomatis dari dataset publik `althof/tugas2-data` melalui
-  `huggingface_hub.hf_hub_download` (tanpa token, dataset publik), lalu di-cache.
+1. **Parquet Column Pruning via `hf://`:** Kolom `news_text` menyumbang ~500 MB dari total 542 MB file Parquet. `src/queries.py::buat_koneksi()` hanya menarik 4 kolom ringan (`news_date`, `news_title`, `news_hostname`, `news_kabkot`), menghitung `panjang_judul` dan kategori `isu` satu kali, lalu menyimpannya ke tabel DuckDB in-memory (~115 MB RAM, muat awal ~4 detik dari `hf://`).
+2. **Kueri Berparameter (`?`):** Seluruh filter wilayah, isu, portal, dan rentang tanggal disuntikkan melalui placeholder `?` di `con.execute(sql, params)` sehingga aman dari SQL injection dan bersih.
+3. **Pemisahan Cache Streamlit:**
+   - `@st.cache_resource` membungkus koneksi & tabel in-memory DuckDB (dieksekusi sekali per proses server).
+   - `@st.cache_data(ttl="1h")` membungkus hasil agregasi dashboard dan hasil pelatihan model per kombinasi filter.
+   - `st.form` di sidebar mencegah eksekusi ulang pada setiap perubahan satu widget sebelum pengguna menekan **Terapkan Filter**.
 
 ---
 
@@ -144,113 +114,43 @@ ringan). Mekanisme penyediaan data:
 ### 4.1 Menjalankan Lokal (Python)
 
 ```bash
-# 1. Pasang dependensi
 pip install -r requirements.txt
-
-# 2. (Sekali saja) unduh + susun Parquet bersih, 542 MB
-python src/download_dataset.py
-
-# 3. Jalankan dashboard
 streamlit run app.py
 ```
 
-Buka `http://localhost:8501` pada browser.
+Buka `http://localhost:8501`. Jika `data/processed/berita_politik_640rb.parquet` tidak ada secara lokal, DuckDB otomatis membacanya dari `hf://datasets/althof/tugas2-data/berita_politik_640rb.parquet`. Untuk membangun ulang berkas lokal dari sumber mentah, jalankan `python src/download_dataset.py`.
 
-> Catatan: jika `data/processed/berita_politik_640rb.parquet` sudah ada, langkah 2
-> dapat dilewati. Jika file lokal tidak ada, `app.py` akan mengunduhnya otomatis
-> dari HuggingFace Datasets saat pertama jalan.
+### 4.2 Menjalankan dengan Docker (Bukti Reprodusibilitas)
 
-### 4.2 Deployment ke HuggingFace Spaces
+```bash
+docker build -t dashboard-tugas2 .
+docker run --rm -p 8501:8501 dashboard-tugas2
+```
 
-Langkah demi langkah tersedia di [`PANDUAN_DEPLOY.md`](../PANDUAN_DEPLOY.md).
-Ringkas: buat Space baru dengan SDK **Streamlit**, hubungkan repo GitHub ini, dan
-Space otomatis menjalankan `app.py` pada port 8501.
+### 4.3 Deployment ke Streamlit Community Cloud
 
-### 4.3 Kebutuhan Sistem
-
-| Kebutuhan | Nilai |
-|-----------|-------|
-| Python | 3.10+ |
-| RAM | Cukup untuk hasil agregat + sampel (bukan 640rb baris mentah); Space punya ~16 GB |
-| Disk/Storage | ± 600 MB untuk Parquet bersih (di-cache setelah unduhan pertama) |
+Panduan lengkap ada di [`docs/tutorial_deploy.md`](tutorial_deploy.md) dan [`PANDUAN_DEPLOY.md`](../PANDUAN_DEPLOY.md). Streamlit Community Cloud membangun environment dari `requirements.txt` (bukan `Dockerfile`) dan melakukan redeploy otomatis setiap kali `main` diperbarui.
 
 ---
 
-## 5. Strategi Pemrosesan Data & Caching
+## 5. Desain Tampilan Dashboard (Implementasi `app.py`)
 
-### 5.1 Peran DuckDB (SQL Engine)
+Dashboard menampilkan **4 KPI** di bagian atas (*Total Artikel*, *Rata-rata Panjang Judul*, *Portal Aktif*, *Wilayah Aktif*), **5 filter interaktif** di sidebar (`st.form`), dan **5 tab** dengan narasi insight pada tiap bagian:
 
-- Parquet **tidak** dimuat penuh ke RAM. DuckDB membaca file lewat `read_parquet()`
-  dan hanya menarik kolom + *row group* yang dibutuhkan tiap kueri. Satu koneksi
-  in-memory dibungkus `VIEW` di atas Parquet.
-- Operasi berat yang didelegasikan ke DuckDB:
-  - `COUNT(*)`, `AVG`, `MEDIAN` untuk KPI kartu metrik.
-  - `date_trunc('day'|'week'|'month', news_date)` untuk agregasi temporal.
-  - `GROUP BY` per wilayah / per isu / per portal untuk tab komposisi.
-  - Window function `SUM(...) OVER (...)` untuk persentase kumulatif (Pareto portal).
-  - Filter berparameter dengan `WHERE ... IN (...)` + `BETWEEN` (nilai di-escape).
-
-### 5.2 Peran Polars (Transformasi Ringan)
-
-- Hasil kueri DuckDB kembali sebagai DataFrame Polars yang **kecil** (ringkasan).
-- Polars melakukan transformasi ringan: `rolling_mean(window=7)` untuk MA-7,
-  dan pemetaan nomor periode ke label.
-
-### 5.3 Strategi Optimasi Memori & Caching Streamlit
-
-- Koneksi DuckDB disimpan lewat `@st.cache_resource` (dibuat sekali per proses server).
-- Hasil kueri di-cache lewat `@st.cache_data` pada fungsi `hitung_dashboard(...)` yang
-  menerima seluruh kombinasi filter. Hasil selalu ringkasan (puluhan s.d. ribuan baris),
-  **bukan** 640.000 baris mentah.
-- `news_text` **tidak pernah** di-`SELECT *`. Kolom teks panjang hanya diambil untuk
-  tabel sampel yang dibatasi `LIMIT`.
-- `st.form` dipakai di sidebar agar skrip hanya dijalankan ulang saat pengguna menekan
-  tombol "Terapkan filter", bukan pada setiap perubahan widget.
+1. **📈 Tren Temporal:** Line chart volume per periode (`harian`/`mingguan`/`bulanan`) + rata-rata bergerak 7 periode (`MA-7`) dengan *range slider* dan narasi tren/puncak.
+2. **📊 Distribusi & Komposisi:** Horizontal bar chart & donut/pie chart komposisi 7 kategori isu + kurva Pareto 20 portal penerbit teratas beserta persentase kumulatif dan narasi dominasi isu & portal.
+3. **🗺️ Peta Wilayah:** Horizontal bar chart 20 kabupaten/kota dengan jumlah pemberitaan terbanyak beserta narasi sebaran geografis.
+4. **🤖 Analitik Lanjutan:**
+   - **Peramalan Volume Harian:** Regresi linear fitur lag (`lag-1`, `lag-7`, rata-rata 7 hari) pada blok kalender terpadat dengan split kronologis 80/20, dievaluasi dengan **RMSE**, **MAE**, **sMAPE**, grafik Aktual vs Prediksi, dan baseline ramalan 7 hari ke depan.
+   - **Deteksi Hari Anomali:** Isolation Forest 2 fitur (`volume`, `z` robust median-7/MAD) dibandingkan terhadap label pembanding `|z| ≥ ambang`, menampilkan metrik **Precision**, **Recall**, **F1**, scatter titik anomali, expander tabel anomali, serta catatan interpretasi jujur.
+5. **📋 Tabel Data:** Tabel 1.000 artikel dengan judul terpanjang pada filter aktif lengkap dengan tombol unduh CSV.
 
 ---
 
-## 6. Desain Tampilan Dashboard (Fitur UI Implementasi)
+## 6. Peran & Tanggung Jawab
 
-Dashboard menampilkan **4 KPI** dan **5 tab**. Semua rencana di bawah **sudah
-diimplementasikan** pada `app.py`.
+Proyek dikerjakan secara **individu**, sehingga seluruh peran dipegang satu mahasiswa:
 
-1. **Header — 4 KPI (kartu metrik):**
-   - Total artikel terfilter.
-   - Rata-rata panjang artikel (karakter).
-   - Jumlah portal aktif.
-   - Jumlah wilayah (kab/kota) aktif.
-2. **Filter Interaktif (Sidebar, dibungkus `st.form`):**
-   - `st.multiselect` Wilayah Kab/Kota (dari `news_kabkot`, 50 teratas).
-   - `st.multiselect` Jenis Isu (hasil keyword matching dari `news_title`).
-   - `st.multiselect` Portal (dari `news_hostname`, 20 teratas).
-   - `st.date_input` rentang tanggal (Dari–Sampai).
-   - `st.radio` granularitas tren: Harian / Mingguan / Bulanan.
-3. **Panel Visualisasi Utama (5 tab):**
-   - **Tab 1 — Tren Temporal:** Line chart volume + rata-rata bergerak 7
-     (`go.Scatter` + `rangeslider`).
-   - **Tab 2 — Distribusi & Komposisi:** Bar chart per jenis isu, pie chart proporsi,
-     dan kurva Pareto 20 portal teratas (dengan persentase kumulatif).
-   - **Tab 3 — Peta Wilayah:** Horizontal bar 20 kab/kota teratas (`news_kabkot`)
-     berdasarkan jumlah artikel.
-   - **Tab 4 — Analitik Lanjutan:** peramalan volume harian 7 hari ke depan pada blok
-     data terpadat (regresi lag-1/lag-7/rata-rata-7, split kronologis 80/20) beserta
-     RMSE/MAE/sMAPE; deteksi anomali Isolation Forest 2 fitur (`volume`, `z` robust
-     median-7/MAD) dengan metrik Precision/Recall/F1, scatter volume vs titik anomali,
-     dan tabel `tanggal/volume/z_score` di dalam expander.
-   - **Tab 5 — Tabel Data:** 1.000 artikel dengan teks terpanjang pada kombinasi filter
-     aktif, lengkap tombol unduh CSV.
-
-> **Catatan desain:** kolom provinsi tidak tersedia secara eksplisit pada dataset,
-> sehingga dimensi wilayah memakai kab/kota langsung. Box plot panjang artikel per isu
-> (deteksi pencilan) sempat direncanakan pada Phase 1 namun **tidak diimplementasikan**
-> agar dashboard fokus pada tiga pertanyaan analitik utama (§1.2).
-
----
-
-## 7. Tanggung Jawab
-
-Tugas ini dikerjakan secara **individu**, sehingga seluruh tanggung jawab berada pada:
-
-| Anggota | Tanggung Jawab |
-|---------|----------------|
-| Muhammad Althof Taqiyyuddin | Desain arsitektur, pipeline ekstraksi & pembersihan data, kueri analitik DuckDB, transformasi Polars, antarmuka Streamlit, visualisasi Plotly, dan deployment ke HuggingFace Spaces |
+| Mahasiswa | Peran | Tanggung Jawab |
+|-----------|-------|----------------|
+| Muhammad Althof Taqiyyuddin (`@malthoft`) | Data Backend + Aplikasi Frontend + Repo & Deploy Maintainer | Pipeline data & publikasi HF Datasets, query engine DuckDB berparameter (`src/queries.py`), model analitik (`src/analitik.py`), unit test (`tests/test_queries.py`), antarmuka Streamlit + Plotly (`app.py`), CI/CD, Docker, cron keep-alive, dan deployment Streamlit Community Cloud |

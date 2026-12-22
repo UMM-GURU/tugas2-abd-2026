@@ -1,8 +1,8 @@
 # Panduan Dataset — Tugas 2 (Data Product)
 
-Folder ini menampung dataset yang dipakai dashboard analitik isu nasional.
+Folder ini menampung dokumentasi dan lokasi dataset lokal yang dipakai dashboard analitik isu nasional Indonesia.
 
-> **PENTING:** Parquet bersih berukuran ±542 MB dan **tidak** ikut repository (lihat `.gitignore`). File diunduh otomatis saat runtime dari Hugging Face Datasets publik, lalu di-cache oleh `huggingface_hub`.
+> **PENTING:** Berkas Parquet olahan berukuran **542,4 MB** dan **tidak** di-commit ke repositori Git (lihat `.gitignore`). Saat aplikasi berjalan di Streamlit Community Cloud atau Docker, DuckDB membaca langsung dari HuggingFace Datasets lewat protokol `hf://` dengan *Parquet column pruning* (hanya menarik kolom ringan, bukan `news_text` 500 MB) sehingga hemat memori dan cepat.
 
 ---
 
@@ -11,39 +11,48 @@ Folder ini menampung dataset yang dipakai dashboard analitik isu nasional.
 | Parameter | Nilai |
 |-----------|-------|
 | **Nama Dataset** | Indonesian Political News — Berita Politik & Bencana Indonesia 2024–2026 |
-| **Sumber Data** | [ardimardiana/indonesian-political-news-clean](https://huggingface.co/datasets/ardimardiana/indonesian-political-news-clean) (Hugging Face Datasets) |
-| **Mirror bersih (dipakai dashboard)** | [althof/tugas2-data](https://huggingface.co/datasets/althof/tugas2-data) |
-| **Berkas bersih** | `data/processed/berita_politik_640rb.parquet` |
-| **Ukuran File** | **542.417.137 byte (542 MB)** — memenuhi syarat >500 MB |
-| **Jumlah Baris** | **640.000** baris (622.433 valid setelah filter tanggal 2024–2026) |
-| **Format File** | Parquet (kompresi ZSTD) |
-| **Rentang Waktu** | 1 Jan 2024 – 31 Des 2026 (tanggal rusak di luar rentang dibuang) |
-| **Cakupan** | 4.959 portal berita · 1.003 kab/kota |
+| **Sumber Data Asli** | [ardimardiana/indonesian-political-news-clean](https://huggingface.co/datasets/ardimardiana/indonesian-political-news-clean) (revisi terkunci) |
+| **Dataset Olahan (HuggingFace Datasets)** | [althof/tugas2-data](https://huggingface.co/datasets/althof/tugas2-data) |
+| **URI Langsung DuckDB** | `hf://datasets/althof/tugas2-data/berita_politik_640rb.parquet` |
+| **Berkas Lokal (opsional dev)** | `data/processed/berita_politik_640rb.parquet` |
+| **Ukuran File** | **542.417.137 byte (±542,4 MB)** — memenuhi syarat >500 MB |
+| **Jumlah Baris** | **640.000 baris** (**622.433** valid pada rentang 2024–2026; **622.273** pada rentang default 2025–2026) |
+| **Format File** | Apache Parquet (kompresi ZSTD) |
+| **Rentang Waktu Valid** | 2 Jan 2024 – 31 Des 2026 (tanggal rusak di luar 2024–2026 disaring) |
+| **Cakupan** | 4.959 portal berita · 1.003 kabupaten/kota |
 
-Dataset ini adalah hasil pembersihan Tugas 1 (`tugas1-abd-2026`) dan dipakai ulang di Tugas 2.
+Dataset ini adalah hasil pipeline Tugas 1 (`tugas1-abd-2026`) yang dipublikasikan ulang sebagai Parquet olahan publik di HuggingFace Datasets untuk Tugas 2.
 
 ---
 
-## Instruksi Pengunduhan & Penyiapan Data
+## Instruksi Pengunduhan & Akses Data
 
-**A. Otomatis saat runtime** (dipakai di Streamlit Community Cloud):
+### A. Langsung dari HuggingFace Datasets via DuckDB `hf://` (dipakai saat deploy)
 
-`src/pipeline.py::_pastikan_parquet()` mengecek keberadaan file lokal; bila tidak ada, file diunduh dari Hugging Face Datasets:
+Tidak perlu mengunduh berkas 542 MB secara manual. `src/queries.py::buat_koneksi()` otomatis membaca berkas lokal bila tersedia, atau langsung membaca remote dari HuggingFace Datasets:
 
 ```python
-from huggingface_hub import hf_hub_download
-hf_hub_download(repo_id="althof/tugas2-data",
-                filename="berita_politik_640rb.parquet",
-                repo_type="dataset")
+import duckdb
+
+URL = "hf://datasets/althof/tugas2-data/berita_politik_640rb.parquet"
+con = duckdb.connect()
+con.execute(
+    """
+    SELECT CAST(news_date AS DATE) AS tanggal, news_title, news_hostname, news_kabkot
+    FROM read_parquet(?)
+    LIMIT 10
+    """,
+    [URL],
+).pl()
 ```
 
-**B. Manual / membangun ulang dari sumber asli:**
+### B. Membangun Ulang Parquet Lokal dari Sumber Asli (opsional)
 
 ```bash
-python src/download_dataset.py     # unduh sumber + susun Parquet bersih (±542 MB, sekali saja)
+python src/download_dataset.py     # unduh 9 shard mentah + susun Parquet bersih (±542 MB)
 ```
 
-**C. Unduh langsung via curl:**
+### C. Unduh Langsung Parquet Olahan via `curl`
 
 ```bash
 curl -L -o data/processed/berita_politik_640rb.parquet \
@@ -54,17 +63,27 @@ curl -L -o data/processed/berita_politik_640rb.parquet \
 
 ## Skema Struktur Kolom Data
 
+### Kolom Fisik Parquet (`berita_politik_640rb.parquet`, 10 kolom)
+
 | Nama Kolom | Tipe Data | Deskripsi Makna Bisnis |
 |------------|:---------:|------------------------|
-| `news_id` | Utf8 | ID unik artikel dari portal sumber |
-| `news_title` | Utf8 | Judul artikel — dasar klasifikasi isu (keyword matching) |
+| `id` | Utf8 / Int | ID artikel dari dataset sumber |
+| `news_title` | Utf8 | Judul artikel — dasar klasifikasi isu & metrik panjang judul |
 | `news_source` | Utf8 | Nama portal berita penerbit |
-| `news_hostname` | Utf8 | Domain portal (dimensi "portal") |
-| `news_date` | Datetime | Tanggal terbit — dimensi waktu utama |
-| `news_text` | Utf8 | Isi artikel bersih |
+| `news_author` | Utf8 | Nama penulis/redaksi (banyak bernilai null/kosong, tidak dipakai untuk profiling individu) |
+| `news_hostname` | Utf8 | Domain portal penerbit — dimensi **Portal** |
+| `news_date` | Timestamp / Utf8 | Tanggal terbit — dimensi **Waktu** (disaring ke 2024–2026) |
+| `news_text` | Utf8 | Isi teks artikel (±500 MB; sengaja tidak ditarik saat runtime dashboard untuk menghemat RAM) |
 | `news_tags` | List(Utf8) | Tag asli artikel dari portal |
-| `news_kabkot` | Utf8 | Kota/kabupaten pemberitaan — dimensi wilayah |
-| `news_intent` | Utf8 | **Rusak** (638.656 nilai unik string JSON bertingkat) — tidak dipakai |
-| `isu` | Utf8 | Kategori turunan: Bencana / Politik / Kriminal / Ekonomi-APBD / Olahraga / Sosial-Budaya / Lainnya |
+| `news_kabkot` | Utf8 | Kota/kabupaten pemberitaan — dimensi **Wilayah** |
+| `news_intent` | Utf8 | **Rusak** (638.656 nilai unik string JSON bertingkat) — **tidak dipakai** |
 
-> **Catatan kualitas data:** kolom `news_intent` dari sumber asli tidak dapat dipakai sebagai kategori, sehingga kategori isu dibangun sendiri di `src/pipeline.py` melalui pencocokan kata kunci pada `news_title` (6 kategori + `Lainnya`). Kolom `isu` adalah kolom virtual pada VIEW DuckDB, bukan kolom fisik Parquet.
+### Kolom Turunan di DuckDB (`src/queries.py`)
+
+| Nama Kolom | Tipe Data | Deskripsi |
+|------------|:---------:|-----------|
+| `tanggal` | Date | Hasil `CAST(news_date AS DATE)` dalam rentang wajar `2024-01-01` s.d. `2026-12-31` |
+| `panjang_judul` | Integer | Panjang karakter `news_title` (`length(news_title)`) |
+| `isu` | Utf8 | Kategori hasil *keyword matching* judul: `Bencana`, `Politik`, `Kriminal`, `Ekonomi/APBD`, `Olahraga`, `Sosial/Budaya`, `Lainnya` |
+
+> **Catatan kualitas data:** Kolom `news_intent` pada sumber asli rusak sehingga tidak digunakan. Klasifikasi isu dibangun ulang secara transparan dan deterministik pada `src/queries.py` (dan diuji unit test di `tests/test_queries.py`).
