@@ -1,66 +1,69 @@
 # Panduan Deploy — Streamlit Community Cloud
 
-Panduan langkah demi langkah memublikasikan dashboard ke internet secara **gratis** melalui **Streamlit Community Cloud** (platform resmi dari pengembang Streamlit).
+Panduan ringkas memublikasikan dan menjaga dashboard tetap aktif di **Streamlit Community Cloud** (panduan resmi lengkap tersedia di [`docs/tutorial_deploy.md`](docs/tutorial_deploy.md)).
 
 ---
 
-## Mengapa Streamlit Community Cloud (bukan Hugging Face Spaces)?
+## Mengapa Streamlit Community Cloud?
 
 | Aspek | Penjelasan |
-|-------|-----------|
-| **Platform resmi** | Dibuat langsung oleh tim Streamlit; runtime identik dengan lokal (`streamlit run app.py`). |
-| **Ketersediaan SDK** | Saat proyek dibuat, Hugging Face Space versi gratis tidak lagi menyediakan runtime Streamlit di hardware CPU gratis. Streamlit Cloud justru dirancang khusus untuk aplikasi Streamlit. |
-| **Tanpa kuota harian** | HF free tier punya kuota `cpu-basic` yang dapat penuh dan menolak restart; Streamlit Cloud tidak memiliki kendala kuota harian untuk repo publik. |
-| **Gratis & publik** | URL publik permanen (`*.streamlit.app`) untuk repo publik, tanpa syarat berbayar. |
-| **Integrasi GitHub** | Setiap `git push` memicu redeploy otomatis. |
-| **Praktik Big Data** | Data Parquet (542 MB) tidak disimpan di repo; diunduh otomatis saat runtime dari Hugging Face Datasets. |
+|-------|------------|
+| **Platform resmi** | Dibangun oleh tim Streamlit; runtime identik dengan lokal (`streamlit run app.py`). |
+| **Gratis & publik** | URL publik permanen (`*.streamlit.app`) untuk repositori GitHub publik, tanpa kartu kredit. |
+| **Auto-deploy GitHub** | Setiap perubahan yang masuk ke branch `main` langsung dideploy ulang otomatis. |
+| **Hemat RAM lewat `hf://`** | DuckDB membaca Parquet 542,4 MB langsung dari HuggingFace Datasets (`hf://datasets/althof/tugas2-data/berita_politik_640rb.parquet`) dengan *Parquet column pruning* (hanya menarik 4 kolom ringan, bukan `news_text` 500 MB) sehingga pemakaian memori ~115 MB (aman di bawah batas 1 GB). |
 
 ---
 
 ## Langkah Deploy
 
-### 1. Prasyarat
-- Kode proyek sudah berada di repositori GitHub publik: `https://github.com/malthoft/tugas2-abd-2026`.
-- Akun GitHub (`malthoft`) aktif.
-
-### 2. Login
-1. Buka **https://share.streamlit.io/**.
-2. Klik **Continue with GitHub** dan masuk dengan akun `malthoft`.
-3. Setujui permintaan akses repositori.
-
-### 3. Buat aplikasi
-1. Klik **New app** (pojok kanan atas).
-2. Isi form:
+1. Buka **https://share.streamlit.io/** lalu masuk dengan akun GitHub `@malthoft`.
+2. Klik **Create app → Deploy a public app from GitHub** dan isi:
    - **Repository:** `malthoft/tugas2-abd-2026`
    - **Branch:** `main`
    - **Main file path:** `app.py`
-3. (Opsional) **Advanced settings** → ubah **App URL** menjadi `tugas2-dashboard` agar tautan lebih ringkas.
-4. Klik **Deploy!**.
+   - **App URL:** `althof-tugas2-abd-2026`
+3. Di **Advanced settings**, pilih **Python version: 3.12** (sama dengan CI & `Dockerfile`).
+4. Klik **Deploy**.
 
-### 4. Proses build
-- Streamlit Cloud otomatis menjalankan `pip install -r requirements.txt`.
-- Aplikasi dijalankan dengan `streamlit run app.py`.
-- Saat pertama berjalan, aplikasi **mengunduh Parquet bersih (542 MB)** dari Hugging Face Datasets (`pipeline.py::_pastikan_parquet`). Pemuatan pertama memakan waktu 1–3 menit — ini normal.
+### URL Dashboard Live
 
-### 5. Buka dashboard
-URL publik:
+```text
+https://althof-tugas2-abd-2026.streamlit.app/
 ```
-https://malthoft-tugas2-abd-2026.streamlit.app
-```
-(atau `...-tugas2-dashboard.streamlit.app` bila App URL diubah pada langkah 3).
-
-### 6. Verifikasi
-Pastikan dashboard menampilkan:
-- Judul **"Dashboard Analitik Isu Nasional Indonesia"**.
-- 4 kartu KPI berisi angka riil dari dataset (rentang default 1 Jan 2025 – 31 Des 2026: **622.273** artikel · rata-rata panjang **2.003** karakter · **4.959** portal · **1.003** wilayah).
-- 5 tab: **Tren Temporal**, **Distribusi & Komposisi**, **Peta Wilayah**, **Analitik Lanjutan** (RMSE/MAE/sMAPE + Precision/Recall/F1), **Tabel Data**.
-- Sidebar berisi form filter (Wilayah, Isu, Portal, Rentang Tanggal, Granularitas) dengan tombol **Terapkan Filter**.
 
 ---
 
-## Pembaruan Aplikasi
-Setiap `git push` ke branch `main` akan memicu redeploy otomatis di Streamlit Cloud — tidak perlu konfigurasi ulang.
+## Verifikasi Setelah Live
+
+Pastikan halaman live menampilkan:
+- Judul **"Dashboard Analitik Isu Nasional Indonesia"**.
+- 4 kartu KPI pada rentang default (`1 Jan 2025 – 31 Des 2026`, seluruh portal & wilayah):
+  - **Total Artikel:** `622.3K` (`622.273` artikel)
+  - **Rata-rata Panjang Judul:** `86,2 karakter`
+  - **Portal Aktif:** `4.959`
+  - **Wilayah Aktif:** `1.003`
+- 5 tab lengkap beserta narasi insight: **Tren Temporal**, **Distribusi & Komposisi**, **Peta Wilayah**, **Analitik Lanjutan**, dan **Tabel Data**.
+- Sidebar berisi 5 filter (`Wilayah Kab/Kota`, `Jenis Isu`, `Portal Berita`, `Rentang Tanggal`, `Granularitas Tren`) dengan tombol **Terapkan Filter**.
+
+---
+
+## Mengaktifkan Cron Keep-Alive (`jaga_app_aktif.yml`)
+
+Streamlit Community Cloud menidurkan aplikasi setelah ±12 jam tanpa pengunjung. Repositori ini sudah menyertakan workflow `.github/workflows/jaga_app_aktif.yml` yang berjalan setiap 6 jam (`17 */6 * * *`) menggunakan Playwright headless.
+
+Langkah aktivasi di GitHub (`malthoft/tugas2-abd-2026`):
+1. Buka tab **Actions** → jika diminta, klik **I understand my workflows, go ahead and enable them**.
+2. Buka **Settings → Secrets and variables → Actions → Variables → New repository variable**:
+   - **Name:** `STREAMLIT_URL`
+   - **Value:** `https://althof-tugas2-abd-2026.streamlit.app/`
+3. Kembali ke tab **Actions → Jaga Dashboard Tetap Aktif**:
+   - Klik **Enable workflow** jika tombol itu muncul (khusus repo fork).
+   - Klik **Run workflow** untuk uji manual dan pastikan log menampilkan `Aplikasi tampil setelah ... detik.`
+
+---
 
 ## Catatan Keamanan
-- Berkas `.hf_token` dan berkas `.env` bersifat rahasia, di-gitignore, dan **tidak pernah** diunggah ke repositori.
-- Data Parquet bersifat publik (diunduh dari Hugging Face Datasets publik), sehingga tidak memerlukan kredensial saat runtime.
+
+- `.hf_token`, `.env`, dan `.streamlit/secrets.toml` masuk `.gitignore` dan `.dockerignore`, sehingga tidak pernah terunggah ke GitHub maupun masuk image Docker.
+- Dataset `althof/tugas2-data` bersifat publik sehingga dashboard tidak memerlukan kredensial saat runtime.

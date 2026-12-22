@@ -1,7 +1,7 @@
-# 🎬 Skrip Presentasi & Demo — 5 Menit
+# 🎬 Skrip Video Presentasi & Demo — 3–4 Menit
 
-> Panduan **demo 5 menit** dashboard live Streamlit Community Cloud.
-> Dipakai untuk presentasi langsung ATAU rekaman video (OBS Studio / Xbox Game Bar).
+> Diselaraskan 100% dengan spesifikasi upstream `UMM-GURU/tugas2-abd-2026` (`d1a6e22`).
+> Presentasi **seluruhnya berupa video rekaman** berdurasi **3–4 menit** (target ideal **3:35–3:50**; penalti −10 bila di luar `3:00–4:15`). Tidak ada presentasi di kelas.
 
 ---
 
@@ -9,232 +9,107 @@
 
 | Parameter | Nilai |
 |-----------|-------|
-| **Durasi target** | 5 menit (4:50–5:00) |
-| **URL live** | `https://tugas2-abd-2026-cubkwpwdw9exbxklfrizu3.streamlit.app/` |
-| **Repo** | `https://github.com/malthoft/tugas2-abd-2026` |
-| **Narasi** | Indonesia, santai tapi jelas |
-| **Total segmen** | 9 segmen (intro → 5 tab → demo filter → penutup) |
+| **Durasi target** | **3:35–3:50** (wajib dalam rentang `3:00–4:15`) |
+| **URL live** | `https://althof-tugas2-abd-2026.streamlit.app/` (**wajib URL Streamlit Cloud, bukan localhost**) |
+| **Repo GitHub** | `https://github.com/malthoft/tugas2-abd-2026` |
+| **Dataset HF** | `https://huggingface.co/datasets/althof/tugas2-data` |
+| **Unggah ke** | YouTube (*Unlisted*) atau Google Drive (akses publik), lalu tempel tautannya di `README.md` |
 
-### Anggaran Waktu
+### Anggaran Waktu (5 Segmen Wajib Rubrik)
 
-| # | Segmen | Durasi | Kumulatif |
-|---|--------|:------:|:---------:|
-| 1 | Pembukaan | 0:25 | 0:25 |
-| 2 | Problem & Solusi | 0:30 | 0:55 |
-| 3 | Tab 1 — Tren Temporal | 0:40 | 1:35 |
-| 4 | Tab 2 — Distribusi & Komposisi | 0:40 | 2:15 |
-| 5 | Tab 3 — Peta Wilayah | 0:25 | 2:40 |
-| 6 | Tab 4 — Tabel Data | 0:20 | 3:00 |
-| 7 | Tab 5 — Analitik Lanjutan | 0:50 | 3:50 |
-| 8 | Demo Filter Interaktif | 0:35 | 4:25 |
-| 9 | Insight & Penutup | 0:35 | 5:00 |
+| # | Waktu | Durasi | Segmen Wajib | Layar yang Ditampilkan |
+|---|-------|:------:|--------------|------------------------|
+| 1 | `0:00–0:20` | 0:20 | **Pembuka** | Halaman `README.md` / judul dashboard live |
+| 2 | `0:20–1:00` | 0:40 | **Pipeline data** (Data Backend) | HF Datasets `althof/tugas2-data` → `src/queries.py` (`hf://` & `?`) → `src/analitik.py` |
+| 3 | `1:00–2:30` | 1:30 | **Demo dashboard** (Aplikasi Frontend) | URL `https://althof-tugas2-abd-2026.streamlit.app/` (KPI, filter, 5 tab, 3 insight + angka) |
+| 4 | `2:30–3:10` | 0:40 | **Repo & deploy** (Maintainer) | GitHub Actions (`Lint and App Validation` & `Jaga Dashboard Tetap Aktif`), branch protection / PR, rilis `v1.0` |
+| 5 | `3:10–3:40` | 0:30 | **Etika & penutup** | Bagian *Etika Data & UU PDP* di `README.md` → kembali ke dashboard live |
 
 ---
 
 ## 🛠️ Persiapan Sebelum Merekam
 
-### Langkah 1 — Buka dashboard, tunggu data termuat
-
-1. Buka URL live di atas.
-2. Buka **±10 menit sebelum** rekam. Pemuatan pertama mengunduh 542 MB dari Hugging Face
-   Datasets dan bisa butuh beberapa menit — lakukan sebelum rekam agar tidak tampil loading.
-3. Pastikan 4 KPI atas sudah muncul angkanya (bukan `—`).
-
-### Langkah 2 — Filter default
-
-Filter sidebar adalah **form**: perubahan baru berlaku setelah tombol **Terapkan Filter** diklik.
-Pastikan kondisi default:
-
-- **Wilayah Kab/Kota:** kosong (= semua)
-- **Jenis Isu:** semua terpilih (= semua)
-- **Portal Berita:** semua terpilih (= semua)
-- **Rentang Tanggal:** `2025-01-01` s/d tanggal maksimum tersedia
-- **Granularitas Tren:** `harian`
-
-### Langkah 3 — Layar & audio
-
-- Browser layar penuh (`F11`), zoom `Ctrl + Minus` 1–2× bila perlu.
-- Headset bermikrofon, ruangan sepi, Windows Focus Assist aktif.
-
-### Langkah 4 — Alat rekam
-
-| Alat | Cara | Catatan |
-|------|------|---------|
-| **OBS Studio** (disarankan) | Display Capture → **Start Recording** | Kualitas terbaik, bisa pilih area |
-| **Xbox Game Bar** | `Win + G` → ikon rekam | Bawaan Windows, tanpa install |
-| **PowerPoint** | Insert → Screen Recording | Langsung jadi slide |
+1. **Buka 4 tab browser sekaligus** (layar penuh `F11`, notifikasi Windows dimatikan):
+   - **Tab 1:** `https://althof-tugas2-abd-2026.streamlit.app/` — buka **2–3 menit sebelum rekam** agar koneksi `hf://` dan cache Tab *Analitik Lanjutan* sudah hangat (klik Tab 4 sekali sebelum rekam, lalu kembali ke Tab 1).
+   - **Tab 2:** `https://huggingface.co/datasets/althof/tugas2-data` (tunjukkan ukuran file 542 MB).
+   - **Tab 3:** `https://github.com/malthoft/tugas2-abd-2026/blob/main/src/queries.py` (siap gulir ke `HF_PARQUET_URL` & kueri berparameter `?`).
+   - **Tab 4:** `https://github.com/malthoft/tugas2-abd-2026/actions` (siap tunjukkan CI hijau, cron keep-alive, dan tab *Releases* `v1.0`).
+2. Pastikan kamera/wajah (jika menampilkan webcam) dan suara mikrofon jernih (suara/tampilan tidak jelas = −5).
+3. Pastikan URL `https://althof-tugas2-abd-2026.streamlit.app/` terlihat jelas di address bar browser (demo dari localhost = −15).
 
 ---
 
-## 🎙️ Skrip Narasi & Gerakan Mouse
+## 🎙️ Skrip Narasi & Gerakan Layar
 
-### Segmen 1 — Pembukaan (0:00–0:25)
+### Segmen 1 — Pembuka (`0:00–0:20`)
 
-> "Assalamualaikum, nama saya **Muhammad Althof Taqiyyuddin**, NIM **202310370311023**.
-> Ini produk data individu saya untuk **Tugas 2** mata kuliah **Analisis Big Data**:
-> **Dashboard Analitik Isu Nasional Indonesia** — menjelajah lebih dari **640 ribu artikel**
-> dari **ribuan portal** berita Indonesia, sudah live lewat **Streamlit Community Cloud**."
+**Layar:** Dashboard live di `https://althof-tugas2-abd-2026.streamlit.app/` (address bar terlihat).
 
-**Mouse:** kursor di **judul dashboard**. Jangan klik.
-
----
-
-### Segmen 2 — Problem & Solusi (0:25–0:55)
-
-> "Berita Indonesia tersebar di ribuan portal. Tanpa alat bantu, sulit melacak **isu apa yang
-> paling banyak dibahas**, **portal mana yang paling aktif**, dan **isu apa yang sedang menguat**.
-> Dashboard ini merangkum 640 ribu artikel ke dalam **5 tab** — Tren Temporal, Distribusi,
-> Peta Wilayah, Tabel Data, Analitik Lanjutan — dengan filter di sidebar. Dibangun dengan
-> **Streamlit** di atas **DuckDB** yang membaca Parquet langsung lewat `hf://`, tanpa server database."
-
-**Mouse:** dari **4 KPI atas** turun ke **sidebar kiri**. Tunjuk, jangan klik.
+> "Assalamualaikum, saya **Muhammad Althof Taqiyyuddin**, NIM **202310370311023**, mengerjakan Tugas 2 Analisis Big Data secara individu.
+> Produk data saya adalah **Dashboard Analitik Isu Nasional Indonesia** untuk menjawab isu apa yang paling dominan, portal mana yang menguasai pemberitaan, wilayah mana yang paling sering diliput, serta kapan terjadi anomali.
+> Sumbernya dataset berita publik Indonesia berskala **640 ribu baris** berukuran **542,4 megabyte** dalam format Parquet."
 
 ---
 
-### Segmen 3 — Tab 1: Tren Temporal (0:55–1:35)
+### Segmen 2 — Pipeline Data (`0:20–1:00`)
 
-> "Tab pertama, **Tren Temporal**, volume pemberitaan per periode. Garis biru muda adalah
-> jumlah artikel, garis biru tebal adalah **rata-rata bergerak 7 hari** — memisahkan lonjakan
-> nyata dari kebisingan harian. Di bawah ada **range slider** untuk memperbesar periode."
+**Layar:** Pindah ke **Tab 2 (HF Datasets `althof/tugas2-data`)**, lalu **Tab 3 (`src/queries.py`)**.
 
-**Mouse:**
-1. Klik tab **"📈 Tren Temporal"**.
-2. Tunggu garis + MA-7 muncul.
-3. Tahan kursor di satu puncak: *"Di sini ada lonjakan yang cukup signifikan."*
-4. Arahkan ke **range slider** di bawah grafik — sebut fungsinya, jangan seret.
-
-> Granularitas tetap `harian` di segmen ini; perubahan dipakai di Segmen 8.
+> "Untuk pipeline data, sembilan berkas mentah dari HuggingFace disusun ulang lewat `src/download_dataset.py` menjadi satu Parquet terkompresi ZSTD berukuran **542,4 MB** dan dipublikasikan ke **HuggingFace Datasets `althof/tugas2-data`** — tidak di-commit ke Git.
+> Di `src/queries.py`, DuckDB membacanya langsung lewat protokol **`hf://`** dengan *column pruning*: hanya menarik 4 kolom ringan tanpa kolom `news_text` 500 MB, sehingga memori di cloud hanya sekitar **115 MB**.
+> Semua filter wilayah, isu, portal, dan tanggal memakai **kueri SQL berparameter tanda tanya (`?`)**, dan seluruh kueri serta model diuji otomatis lewat **8 unit test `pytest`** di `tests/test_queries.py`.
+> Untuk analitik lanjutan di `src/analitik.py`, saya bangun peramalan volume regresi lag dengan split kronologis 80/20 (dievaluasi **RMSE, MAE, sMAPE**) dan deteksi anomali **Isolation Forest** (dievaluasi **Precision, Recall, F1**)."
 
 ---
 
-### Segmen 4 — Tab 2: Distribusi & Komposisi (1:35–2:15)
+### Segmen 3 — Demo Dashboard Live (`1:00–2:30`)
 
-> "Tab kedua: isu apa yang paling banyak diberitakan, dan portal mana yang dominan?
-> Grafik batang menampilkan **6 kategori isu** hasil pencocokan kata kunci judul — Bencana,
-> Politik, Kriminal, Ekonomi-APBD, Olahraga, Sosial-Budaya, dan Lainnya. Pie chart menunjukkan
-> proporsinya. Di bawah, **kurva Pareto 20 portal teratas** — dua portal teratas saja sudah
-> menutup hampir separuh artikel nasional."
+**Layar:** Kembali ke **Tab 1 (`https://althof-tugas2-abd-2026.streamlit.app/`)**.
 
-**Mouse:**
-1. Klik tab **"📊 Distribusi & Komposisi"**.
-2. Tunjuk bar tertinggi: *"Lainnya mendominasi, disusul Politik dan Ekonomi-APBD."*
-3. Ke **pie chart**, lalu ke **kurva Pareto**.
-4. Tunjuk bar teratas + garis kumulatif.
+1. **KPI & Tab 1 — Tren Temporal (`1:00–1:25`):**
+   > "Ini dashboard live-nya di **Streamlit Community Cloud**. Pada rentang default 2025–2026 tercatat **622,3 ribu artikel valid**, rata-rata panjang judul **86,2 karakter**, dari **4.959 portal** dan **1.003 kabupaten/kota**.
+   > Di tab **Tren Temporal**, garis biru muda menunjukkan volume harian dan garis biru tua adalah **MA-7** untuk memisahkan lonjakan nyata dari fluktuasi harian. Di bawah tiap grafik tersedia kotak narasi insight dinamis."
 
----
+2. **Tab 2 — Distribusi & Komposisi (`1:25–1:45`):**
+   *(Klik Tab 2, gulir singkat dari bar/pie isu ke kurva Pareto)*
+   > "**Insight pertama**, di antara isu terklasifikasi, **Politik** tertinggi (**77,5 ribu** artikel), disusul **Ekonomi/APBD** (**66,1 ribu**) dan **Bencana** (**56,3 ribu**).
+   > **Insight kedua**, pada kurva Pareto 20 portal teratas, dua portal saja — `rri.co.id` (**30%**) dan `tribunnews.com` (**17%**) — sudah menguasai **47,1%** pangsa kumulatif, menandakan pasokan berita nasional sangat terkonsentrasi di jaringan media besar."
 
-### Segmen 5 — Tab 3: Peta Wilayah (2:15–2:40)
+3. **Tab 3 — Peta Wilayah & Tab 4 — Analitik Lanjutan (`1:45–2:15`):**
+   *(Klik Tab 3 singkat, lalu klik Tab 4)*
+   > "**Insight ketiga**, secara geografis tiga kota teratas adalah **Kota Malang (5.590)**, **Kota Medan (5.123)**, dan **Kota Semarang (4.973)**.
+   > Di tab **Analitik Lanjutan**, model peramalan pada **105 hari** blok terpadat mencatat **RMSE 3.642**, **MAE 3.014**, dan **sMAPE 52,7%** — angka galat ini saya laporkan apa adanya karena lonjakan tajam akhir 2025. Di bawahnya, **Isolation Forest** mendeteksi **3 hari anomali** dengan **Precision, Recall, dan F1 sebesar 0,67**."
 
-> "Tab ketiga, **Peta Wilayah**, menampilkan **20 kabupaten/kota** dengan pemberitaan terbanyak.
-> **Kota Malang, Kota Medan, dan Kota Semarang** di posisi teratas, masing-masing sekitar
-> **5 ribu artikel** dalam rentang default."
-
-**Mouse:** klik **"🗺️ Peta Wilayah"** → tunggu bar → kursor dari bar teratas ke bawah sambil
-menyebut 3 kota teratas.
+4. **Demo Filter Interaktif & Tab 5 (`2:15–2:30`):**
+   *(Di sidebar: ubah Granularitas Tren ke `bulanan` atau pilih 1 isu `Bencana` → klik **Terapkan Filter** → klik Tab 1 / Tab 5 singkat)*
+   > "Saat saya filter isu **Bencana** dan klik **Terapkan Filter**, KPI, grafik, dan narasi insight langsung diperbarui cepat berkat DuckDB dan `@st.cache_data`. Di tab **Tabel Data**, pengguna juga bisa mengunduh sampel CSV."
 
 ---
 
-### Segmen 6 — Tab 4: Tabel Data (2:40–3:00)
+### Segmen 4 — Repo & Deploy (`2:30–3:10`)
 
-> "Tab keempat, **Tabel Data**, menampilkan **1.000 artikel dengan teks terpanjang** dari
-> kombinasi filter aktif. Hasilnya bisa diunduh sebagai **CSV** untuk analisis lanjutan."
+**Layar:** Pindah ke **Tab 4 (GitHub repo: Actions → Settings/Branch → Releases `v1.0`)**.
 
-**Mouse:** klik **"📋 Tabel Data"** → gulir sedikit agar judul/portal/tanggal terlihat →
-tunjuk tombol **"⬇️ Unduh Ringkasan CSV"** (jangan diklik).
-
----
-
-### Segmen 7 — Tab 5: Analitik Lanjutan (3:00–3:50)
-
-> "Tab kelima, analitik lanjutan. Di atas, model regresi fitur lag — lag-1, lag-7, dan
-> rata-rata 7 hari — **memperkirakan volume pemberitaan 7 hari ke depan**, split kronologis
-> 80% latih / 20% uji, dievaluasi dengan **RMSE, MAE, dan sMAPE** apa adanya. Di bawah,
-> **deteksi anomali** memakai **Isolation Forest** atas volume harian dan z-score robust;
-> hari bertanda merah adalah lonjakan atau penurunan tidak wajar. **Precision, Recall, F1**
-> diukur terhadap label pembanding z-score |z| ≥ 3 — bukan klaim akurasi mutlak."
-
-**Mouse:**
-1. Klik tab **"🤖 Analitik Lanjutan"**.
-2. Tunggu spinner "Melatih model & deteksi anomali..." hilang.
-3. Sorot metrik peramalan (RMSE / MAE / sMAPE).
-4. Ke grafik **Aktual vs Prediksi**.
-5. Turun ke grafik anomali, tunjuk titik merah (×).
-6. Buka expander tabel anomali, sebut 1–2 tanggal teratas.
-
-> **Wajib:** buka tab ini **sekali sebelum rekam** agar model ter-cache, lalu kembali ke tab 1.
+> "Dari sisi Maintainer, repositori `malthoft/tugas2-abd-2026` menerapkan alur CI/CD lewat **GitHub Actions**: workflow `Lint and App Validation` menjalankan `compileall`, `ruff`, dan `pytest` dan berstatus **hijau** di branch `main` dengan proteksi branch aktif, sehingga setiap merge otomatis memicu redeploy ke Streamlit Community Cloud.
+> Untuk menjaga dashboard tidak tidur selama masa penilaian, workflow terjadwal **`Jaga Dashboard Tetap Aktif`** berjalan setiap **6 jam** memakai Playwright headless. Aplikasi juga dilengkapi `Dockerfile` dan `.dockerignore` sebagai bukti reprodusibilitas lokal, serta sudah dirilis pada tag **`v1.0`**."
 
 ---
 
-### Segmen 8 — Demo Filter Interaktif (3:50–4:25)
+### Segmen 5 — Etika Data, Keterbatasan & Penutup (`3:10–3:40`)
 
-> "Sebagai demo interaktivitas, saya ubah granularitas tren dari **harian** ke **bulanan**,
-> lalu klik **Terapkan Filter**. KPI dan seluruh tab diperbarui — judul grafik ikut berubah
-> jadi tren bulanan. Agregasi dijalankan di DuckDB lalu di-cache Streamlit, jadi filter
-> berikutnya lebih cepat."
+**Layar:** Gulir ke bagian **Etika Data dan UU PDP** di `README.md`.
 
-**Mouse:**
-1. Gulir ke **sidebar**.
-2. **Granularitas Tren** → pilih `bulanan`.
-3. Klik **"Terapkan Filter"**.
-4. Tunggu spinner hilang, sebut: *"Judul grafik sekarang tren bulanan."*
-5. Klik tab **"📈 Tren Temporal"** untuk memperlihatkan perubahan.
-
-**Alternatif lebih cepat:** filter **Portal Berita** → pilih 1 portal → Terapkan Filter
-(menyaring baris di awal pipeline). Lebih lambat: filter Jenis Isu (10–30 detik).
+> "Terkait **etika data dan UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi**, meski berasal dari berita publik, dashboard menerapkan prinsip minimalisasi data: kolom `news_author` dan `news_text` tidak diproses di runtime, seluruh tampilan berupa statistik agregat tanpa profiling individu, dan tidak ada kredensial atau token di repositori.
+> Keterbatasannya, klasifikasi isu masih berbasis kata kunci judul dan cakupan waktu scrape tidak merata antarbulan.
+> Kesimpulannya, pipeline DuckDB `hf://` dan Streamlit berhasil menyajikan eksplorasi 640 ribu artikel secara cepat, ringan, dan terbuka. Terima kasih, wassalamualaikum."
 
 ---
 
-### Segmen 9 — Insight & Penutup (4:25–5:00)
+## ✅ Checklist Anti-Pengurangan Nilai
 
-> ⚠️ **Baca angka langsung dari 4 KPI di atas dashboard** sebelum presentasi. Angka di bawah
-> hasil eksplorasi default; verifikasi ulang di layar, jangan hafalkan.
-
-> "Ringkasan temuan, rentang 2025–2026: sekitar **622 ribu artikel valid**, dari
-> **4.959 portal aktif**, mencakup **1.003 wilayah**. Distribusi isu didominasi kategori
-> Lainnya, disusul Politik dan Ekonomi-APBD, sementara **Bencana** tetap isu besar dengan
-> **56 ribu** artikel. Dari sisi portal, dua portal teratas menutup **47%** artikel nasional.
-> Kode sumber di **GitHub @malthoft**, dashboard live di **Streamlit Community Cloud**.
-> Terima kasih — wassalamualaikum."
-
-**Mouse:** kembali ke tampilan KPI atas, tunjuk tiap angka sambil menyebutnya, akhiri kursor
-di **judul dashboard**.
-
----
-
-## ✅ Checklist Rekam
-
-- [ ] Status **Running**, data termuat, 4 KPI tampil angka
-- [ ] Filter sidebar default (semua isu & portal, `harian`)
-- [ ] Tab 5 sudah dibuka sekali sebelum rekam (model ter-cache)
-- [ ] Browser layar penuh (`F11`), notifikasi mati
-- [ ] Mikrofon jernih, ruangan sepi
-- [ ] Latihan 1× penuh dengan timer — tiap segmen tidak lewat batas
-- [ ] Alat rekam siap
-- [ ] Setelah rekam: dengarkan ulang, cek audio & tidak ada popup
-
----
-
-## 💡 Tips
-
-1. **Latihan 1× penuh** tanpa merekam, hitung durasi tiap segmen dengan timer.
-2. **Jangan diam menunggu spinner** — isi dengan narasi teknis (DuckDB, cache Streamlit).
-3. **Segmen 7 paling berisiko lambat**: buka tab sekali sebelum rekam.
-4. **Popup muncul?** Tutup, lanjutkan, atau rekam ulang segmen itu lalu gabung di editor.
-5. **Ekspor OBS:** MP4 (H.264), 1080p, 30fps, audio 128kbps.
-6. **Batas 5 menit.** Kalau lewat: pangkas Segmen 6 (tabel) dan Segmen 8 (filter).
-
----
-
-## 📂 Struktur Terkait
-
-```text
-D:\Semester 7\Big Data\tugas2\
-├── PRESENTASI.md        ← file ini (skrip + panduan rekam)
-├── README.md            ← tautan live + repo + video demo
-├── PANDUAN_DEPLOY.md    ← langkah deploy Streamlit Community Cloud
-└── docs\
-    └── architecture.md  ← arsitektur produk data
-```
-
-Setelah rekam, unggah ke YouTube (**Unlisted**) lalu tempel tautannya ke README bagian
-**Tautan Produk Data → Video Demo (3–5 Menit)**.
+- [ ] Durasi akhir antara **3:15 – 4:00** (aman dari penalti luar `3:00–4:15`: −10)
+- [ ] Semua **5 segmen wajib** tampil lengkap (Pembuka, Pipeline, Demo, Repo/Deploy, Etika/Penutup)
+- [ ] Demo dibuka dari **`https://althof-tugas2-abd-2026.streamlit.app/`** (bukan localhost: −15)
+- [ ] Minimal 3 insight menyebut **angka spesifik dan maknanya** (bukan sekadar membaca grafik: −10)
+- [ ] Suara jernih, resolusi 1080p, teks terbaca jelas (−5 bila buram/bising)
+- [ ] Link YouTube *Unlisted* / Google Drive publik sudah ditempel di `README.md` bagian **Tautan Produk Data** dan diuji di mode incognito
