@@ -88,7 +88,7 @@ Dikerjakan **individu**, sehingga ketiga peran dipegang satu orang.
 
 ## Tautan Produk Data
 
-- **Live Dashboard (Streamlit Community Cloud):** https://tugas2-abd-2026-cubkwpwdw9exbxklfrizu3.streamlit.app/
+- **Live Dashboard (Streamlit Community Cloud):** https://althof-tugas2-abd-2026.streamlit.app/
 - **Dataset Olahan (HuggingFace Datasets):** https://huggingface.co/datasets/althof/tugas2-data
 - **Video Demo (3–5 Menit):** _[tambahkan tautan setelah direkam]_
 
