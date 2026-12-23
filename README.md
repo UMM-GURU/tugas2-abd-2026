@@ -51,7 +51,7 @@ Identitas lengkap (nama, NIM, akun GitHub, peran) dicantumkan di [`identitas.md`
 
 - **Live Dashboard (Streamlit Community Cloud):** https://althof-tugas2-abd-2026.streamlit.app/
 - **Dataset Olahan (HuggingFace Datasets):** https://huggingface.co/datasets/althof/tugas2-data
-- **Video Presentasi (3–4 Menit):** _[tambahkan tautan YouTube Unlisted / Google Drive setelah direkam]_
+- **Video Presentasi (3–4 Menit):** https://youtu.be/sG9cnr7eNPQ
 
 ---
 
