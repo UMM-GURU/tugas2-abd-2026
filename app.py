@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import os
+import urllib.request
+from pathlib import Path
+
 import plotly.express as px
 import plotly.graph_objects as go
 import polars as pl
@@ -105,6 +109,21 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+# Unduh otomatis dataset dari HuggingFace Datasets jika belum ada di lokal/cloud
+PARQUET_URL = (
+    "https://huggingface.co/datasets/nurul2604/cuaca-indonesia/"
+    "resolve/main/cuaca_indonesia.parquet"
+)
+LOCAL_PARQUET_PATH = Path(os.environ.get("CUACA_PARQUET", "data/cuaca_indonesia.parquet"))
+
+if not LOCAL_PARQUET_PATH.exists() and not os.environ.get("CUACA_PARQUET"):
+    try:
+        with st.spinner("Mengunduh dataset cuaca_indonesia.parquet dari HuggingFace Datasets..."):
+            LOCAL_PARQUET_PATH.parent.mkdir(parents=True, exist_ok=True)
+            urllib.request.urlretrieve(PARQUET_URL, LOCAL_PARQUET_PATH)
+    except Exception as exc:
+        st.error(f"Gagal mengunduh dataset secara otomatis: {exc}")
 
 if not cek_file_data():
     st.error(
@@ -392,7 +411,75 @@ with tab2:
             yaxis_title=label_var,
             xaxis_tickangle=-40,
         )
-        st.plotly_chart(fig_box, use_container_width=True) 
+        st.plotly_chart(fig_box, use_container_width=True)
+
+    st.subheader(f"Pola Harian & Musiman (Heatmap Jam × Bulan) — {label_var}")
+    df_hm = heatmap_jam_bulan(f, variabel=variabel_utama)
+    if df_hm.is_empty():
+        st.info("Data heatmap tidak tersedia.")
+    else:
+        kolom_bulan = [c for c in df_hm.columns if c != "jam"]
+        nama_bulan = {
+            "1": "Jan", "2": "Feb", "3": "Mar", "4": "Apr",
+            "5": "Mei", "6": "Jun", "7": "Jul", "8": "Agu",
+            "9": "Sep", "10": "Okt", "11": "Nov", "12": "Des",
+        }
+        label_x = [nama_bulan.get(b, b) for b in kolom_bulan]
+        z_vals = df_hm.select(kolom_bulan).to_numpy()
+        y_jam = df_hm["jam"].to_list()
+
+        skala_hm = (
+            "YlOrRd"
+            if variabel_utama in ("suhu", "suhu_terasa")
+            else "Blues"
+            if variabel_utama == "curah_hujan"
+            else "Tealgrn"
+        )
+
+        fig_hm = px.imshow(
+            z_vals,
+            x=label_x,
+            y=y_jam,
+            aspect="auto",
+            color_continuous_scale=skala_hm,
+            labels={"x": "Bulan", "y": "Jam Lokal (0–23)", "color": label_var},
+        )
+        gaya_chart(fig_hm, f"Rata-Rata {label_var} Berdasarkan Jam dan Bulan", tinggi=450)
+        fig_hm.update_yaxes(dtick=2)
+        st.plotly_chart(fig_hm, use_container_width=True)
+
+    st.subheader(f"Deteksi Kejadian Ekstrem — {label_var}")
+    c_pers, c_arah = st.columns([1, 1])
+    with c_pers:
+        persentil = st.slider(
+            "Ambang Persentil",
+            min_value=0.90,
+            max_value=0.999,
+            value=0.99,
+            step=0.005,
+            format="%.3f",
+            key="t2_persentil",
+        )
+    with c_arah:
+        arah = st.radio(
+            "Arah Ekstrem",
+            options=["atas", "bawah"],
+            format_func=lambda a: "Ekstrem Tinggi (Atas)" if a == "atas" else "Ekstrem Rendah (Bawah)",
+            horizontal=True,
+            key="t2_arah",
+        )
+
+    df_ekstrem = kejadian_ekstrem(
+        f,
+        variabel=variabel_utama,
+        persentil=float(persentil),
+        arah=arah,
+        batas=200,
+    )
+    if df_ekstrem.is_empty():
+        st.info("Tidak ditemukan kejadian ekstrem pada ambang tersebut.")
+    else:
+        st.dataframe(df_ekstrem.to_pandas(), use_container_width=True, height=320)
 
 # === TAB 3: PETA WILAYAH / SPASIAL ===
 with tab3:
@@ -402,8 +489,12 @@ with tab3:
     if df_kota.is_empty():
         st.info("Data spasial tidak tersedia untuk filter saat ini.")
     else:
-        pdf_kota = df_kota.to_pandas()
-        pdf_kota["ukuran_titik"] = pdf_kota["jam_hujan_lebat"].clip(lower=1)
+        pdf_kota = df_kota.to_pandas().copy()
+        pdf_kota["lat"] = pdf_kota["lat"].astype(float)
+        pdf_kota["lon"] = pdf_kota["lon"].astype(float)
+        pdf_kota["nilai"] = pdf_kota["nilai"].astype(float)
+        pdf_kota["jam_hujan_lebat"] = pdf_kota["jam_hujan_lebat"].fillna(0).astype(int)
+        pdf_kota["ukuran_titik"] = pdf_kota["jam_hujan_lebat"].clip(lower=1).astype(int)
 
         fig_map = px.scatter_map(
             pdf_kota,
@@ -456,4 +547,4 @@ with tab4:
         data=df_ringkas.write_csv(),
         file_name="cuacanusa_ringkasan_harian.csv",
         mime="text/csv",
-    ) 
+    )
