@@ -1,11 +1,10 @@
 # Identitas Kelompok
 
-Nama Kelompok: [Nama Kelompok]
+Nama Kelompok: Segitiga Kotak
 
 | No | Nama Lengkap | NIM | Akun GitHub | Peran |
 |:--:|--------------|-----|-------------|-------|
-| 1 | NamaDepan NamaBelakang | 200510370311000 | @username1 | Data Backend |
-| 2 | NamaDepan NamaBelakang | 200510370311000 | @username2 | Aplikasi Frontend |
-| 3 | NamaDepan NamaBelakang | 200510370311000 | @username3 | Repo & Deploy Maintainer |
+| 1 | Suryo Wisodono Prayogo | 202310370311402 | @LeiXuanz1 | Aplikasi Frontend + Maintainer |
+| 2 | Nawaf Sulaiman Alhunaiti | 202310370311433 | @Xwafcode | Data Backend |
 
 Peran menentukan rubrik penilaian perorangan (lihat bagian **Penilaian** di `README.md`). Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**, tuliskan kedua perannya, misalnya `Data Backend + Maintainer`.

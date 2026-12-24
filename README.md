@@ -81,36 +81,59 @@ Identitas lengkap (nama, NIM, akun GitHub, peran) dicantumkan di [`identitas.md`
 
 | No | Nama | Peran | Wilayah Kerja Utama |
 |:--:|------|-------|---------------------|
-| 1 | [Nama Mahasiswa 1] | **Data Backend** | `src/`, `tests/`, `data/README.md`, dataset di HuggingFace Datasets |
-| 2 | [Nama Mahasiswa 2] | **Aplikasi Frontend** | `app.py`, `pages/` (jika ada), `.streamlit/config.toml` |
-| 3 | [Nama Mahasiswa 3] | **Repo & Deploy Maintainer** | `.github/`, `Dockerfile`, `requirements.txt`, `README.md`, pengaturan repo dan Streamlit Community Cloud |
+| 1 | Suryo Wisodono Prayogo (@LeiXuanz1) | **Aplikasi Frontend + Repo & Deploy Maintainer** | `app.py`, `.streamlit/config.toml`; `.github/`, `Dockerfile`, `requirements.txt`, `README.md`, pengaturan repo dan Streamlit Community Cloud |
+| 2 | Nawaf Sulaiman Alhunaiti (@Xwafcode) | **Data Backend** | `src/`, `tests/`, `data/README.md`, dataset di HuggingFace Datasets |
 
-Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**.
+Kelompok 2 orang: pemilik fork (@LeiXuanz1) merangkap **Repo & Deploy Maintainer**.
 
 ---
 
 ## Tautan Produk Data
 
-- **Live Dashboard (Streamlit Community Cloud):** `https://[nama-app].streamlit.app`
-- **Dataset Olahan (HuggingFace Datasets):** `https://huggingface.co/datasets/[username_hf]/[nama_dataset]`
-- **Video Presentasi (3–4 Menit):** `https://youtu.be/[video_id]` atau Google Drive Link
+- **Live Dashboard (Streamlit Community Cloud):** https://pantaukemarau.streamlit.app
+- **Dataset Olahan (HuggingFace Datasets):** `https://huggingface.co/datasets/[username_hf]/agroklimat-indonesia` *(diisi setelah dataset diunggah)*
+- **Video Presentasi (3–4 Menit):** `https://youtu.be/[video_id]` *(diisi di tahap Final Release, paling lambat Minggu 14)*
+
+Dashboard dikunjungi otomatis setiap 6 jam oleh workflow [`jaga_app_aktif.yml`](.github/workflows/jaga_app_aktif.yml) agar tidak tidur. Jika tetap muncul tombol **"Yes, get this app back up!"**, klik tombol itu dan tunggu kurang dari satu menit.
 
 ---
 
 ## Prasyarat dan Menjalankan Dashboard Secara Lokal
 
+**Prasyarat:** Git dan **Python 3.12** (sama dengan CI, `Dockerfile`, dan Streamlit Community Cloud). Untuk Windows, pakai installer Python 3.12.10, rilis 3.12 terakhir yang menyediakan installer.
+
 ### 1. Menjalankan Langsung dengan Python (Lokal)
+
 ```bash
+git clone https://github.com/LeiXuanz1/tugas2-abd-2026.git
+cd tugas2-abd-2026
+
+python -m venv .venv                 # Windows: py -3.12 -m venv .venv
+source .venv/bin/activate            # Windows (PowerShell): .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 streamlit run app.py
 ```
-Akses dashboard di browser melalui: `http://localhost:8501`
 
-### 2. Menjalankan di Lingkungan Docker (bukti reprodusibilitas)
+Akses dashboard di browser melalui `http://localhost:8501`. Data dibaca langsung dari HuggingFace Datasets lewat `hf://`, jadi tidak perlu mengunduh dataset secara manual untuk menjalankan dashboard. Cara menyiapkan dan memproses ulang data ada di [`data/README.md`](data/README.md).
+
+### 2. Menjalankan Test dan Lint (sama dengan CI)
+
 ```bash
-docker build -t bigdata-dashboard .
-docker run -p 8501:8501 bigdata-dashboard
+pip install ruff pytest
+python -m pytest -q
+ruff check src app.py --select=E9,F63,F7,F82 --output-format=full
 ```
+
+`pytest` dan `ruff` sengaja tidak dimasukkan ke `requirements.txt` karena hanya dibutuhkan saat pengembangan, bukan oleh dashboard yang berjalan di Streamlit Community Cloud.
+
+### 3. Menjalankan di Lingkungan Docker (bukti reprodusibilitas)
+
+```bash
+docker build -t pantaukemarau .
+docker run --rm -p 8501:8501 pantaukemarau
+```
+
+Buka `http://localhost:8501`. Container membaca data yang sama dari HuggingFace Datasets, sehingga tampilannya sama dengan versi live.
 
 ---
 
@@ -166,9 +189,30 @@ Tuliskan minimal 5 temuan yang didukung data dari dashboard (satu butir per temu
 
 ## Etika Data dan UU PDP
 
-Jelaskan apakah dataset memuat data pribadi (UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi), risiko yang mungkin muncul dari dashboard, dan cara tim melindunginya (misalnya anonimisasi, agregasi per wilayah, tidak menampilkan baris individu).
+### Apakah dataset memuat data pribadi
 
-[Isi pembahasan etika data]
+**Tidak.** UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP) mengatur data tentang orang perseorangan yang teridentifikasi atau dapat diidentifikasi. Data yang dipakai PantauKemarau tidak menyangkut orang perseorangan:
+
+| Sumber | Isi | Data pribadi |
+|--------|-----|:-------------:|
+| Nationwide Agroclimatic Dataset for Indonesia (Mendeley Data) | Cuaca harian (hujan, suhu, kelembapan, dll.) di 612 **titik grid**, 2016–2025 | Tidak ada |
+| NOAA CPC: indeks ONI dan DMI | Indeks iklim bulanan berskala samudra | Tidak ada |
+
+Tidak ada nama, NIK, alamat, nomor telepon, data lahan milik petani, atau lokasi rumah tangga. Koordinat dalam dataset adalah titik grid cuaca, bukan lokasi orang. Dashboard juga tidak memiliki login, formulir, atau unggah file, sehingga tidak mengumpulkan data pribadi pengunjung.
+
+Karena tidak ada data pribadi yang diproses, kewajiban UU PDP tidak berlaku secara langsung. Tim tetap menerapkan prinsip yang sejalan dengan UU PDP, yaitu transparansi sumber, akurasi, dan pembatasan tujuan, karena dashboard ini dapat memengaruhi keputusan orang lain.
+
+### Risiko dan cara tim menanganinya
+
+| Risiko | Contoh dampak | Penanganan di PantauKemarau |
+|--------|---------------|-----------------------------|
+| **Prakiraan model dianggap prakiraan resmi** | Petani atau dinas menunda tanam karena prakiraan "di bawah normal" yang ternyata keliru | Tab Prakiraan memuat keterangan bahwa hasil model adalah latihan akademik, menampilkan metrik akurasinya (macro-F1 dibandingkan baseline), dan mengarahkan pengguna ke prakiraan resmi BMKG |
+| **Rata-rata provinsi tidak mewakili** | Provinsi dengan sedikit titik grid (DIY 1 titik; Bali dan Banten 2 titik) tampak sama meyakinkannya dengan Kalimantan Barat (48 titik); DKI Jakarta tidak tercakup sama sekali | Jumlah titik grid per wilayah ditampilkan di tabel dan tooltip; ketiadaan DKI Jakarta dijelaskan di dashboard |
+| **Data cuaca yang tidak masuk akal** | Suhu maksimum 47,5 °C di Kalimantan Timur ikut memengaruhi rata-rata dan peringkat | Pipeline mengarantina nilai yang melanggar aturan validasi (per nilai, bukan per baris) ke tabel terpisah, sehingga nilai itu tidak ikut dihitung tetapi tetap tercatat |
+| **Label wilayah yang keliru** | 2 titik di Kepulauan Aru (Maluku) berlabel pulau "Papua", sehingga agregat per pulau sedikit bergeser | Label diperbaiki di tabel referensi wilayah dan koreksinya didokumentasikan di [`docs/architecture.md`](docs/architecture.md) |
+| **Stigma terhadap wilayah** | Wilayah yang ditampilkan "rawan kekeringan" dapat dipersepsikan negatif oleh investor atau pembeli lahan | Narasi dashboard menyebut kondisi sebagai anomali terhadap rata-rata wilayah itu sendiri (persentase terhadap normal), bukan peringkat "wilayah terburuk" |
+| **Kebocoran kredensial** | Token HuggingFace yang ter-commit dapat dipakai orang lain untuk mengubah dataset | Dataset HF bersifat publik sehingga dashboard tidak memerlukan token; `.env` dan `.streamlit/secrets.toml` diabaikan Git; token hanya disimpan di komputer anggota atau di GitHub Secrets |
+| **Atribusi sumber** | Data dipakai tanpa menyebut pembuatnya | Sumber dataset dan indeks iklim dicantumkan di dashboard dan di [`data/README.md`](data/README.md), sesuai lisensi yang tertera di halaman masing-masing sumber |
 
 ---
 
@@ -268,7 +312,7 @@ Kelompok 2 orang: anggota yang merangkap Maintainer dinilai dengan rata-rata rub
 ## Pernyataan Penggunaan AI (AI Disclosure Statement)
 
 Wajib diisi oleh seluruh kelompok:
-- **Apakah menggunakan AI (ChatGPT / Claude / GitHub Copilot / LLM lain)?** [Ya / Tidak]
-- **Jika Ya, sebutkan alat yang digunakan:** [Sebutkan alat]
-- **Komponen mana yang dibantu AI:** [Misal: saran kueri SQL window function, perbaikan CSS layout]
+- **Apakah menggunakan AI (ChatGPT / Claude / GitHub Copilot / LLM lain)?** Ya
+- **Jika Ya, sebutkan alat yang digunakan:** Claude (Anthropic)
+- **Komponen mana yang dibantu AI:** Phase 1: verifikasi konteks iklim (koreksi label El Niño 2019 menjadi IOD positif), penyusunan draf `docs/architecture.md` dan `data/README.md`. Semua hasil sudah ditinjau dan disesuaikan oleh anggota kelompok. [Perbarui setiap fase.]
 - **Komitmen Tim:** Seluruh anggota tim memahami sepenuhnya kode yang diserahkan dan bertanggung jawab penuh atas integritas serta fungsionalitas aplikasi saat evaluasi/presentasi.

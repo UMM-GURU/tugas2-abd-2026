@@ -14,11 +14,15 @@ venv/
 # Data
 data/raw/
 data/processed/
+data/unduhan/
+data/manifest.json
 *.parquet
 *.csv
 *.zip
 *.tar.gz
 !data/README.md
+# Data kecil hasil salin manual (240 nilai), sengaja di-commit agar CI & test bisa berjalan
+!data/external/indeks_iklim.csv
 
 # Rahasia (token HF, API key): isi lewat Secrets di Streamlit Community Cloud, jangan di-commit
 .env

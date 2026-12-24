@@ -1,13 +1,3 @@
-"""Contoh test untuk src/queries.py (tanggung jawab peran Data Backend).
-
-Jalankan dari akar repo:
-    python -m pytest -q
-
-Test memakai tabel kecil buatan sendiri, bukan dataset asli, sehingga bisa berjalan di GitHub Actions
-tanpa mengunduh data. Ganti dan tambah test ini sesuai kueri tim Anda.
-"""
-
-import duckdb
 import pytest
 
 from src import queries as q
@@ -15,30 +5,55 @@ from src import queries as q
 
 @pytest.fixture
 def con():
-    con = duckdb.connect()
-    con.execute("""
-        CREATE TABLE transaksi AS
-        SELECT 'Wilayah ' || (range % 3)                          AS wilayah,
-               DATE '2026-01-01' + INTERVAL (range % 10) DAYS     AS tanggal,
-               range * 1.0                                        AS nilai_metrik,
-               CASE WHEN range % 4 = 0 THEN 'A' ELSE 'B' END      AS kategori
-        FROM range(100)
-    """)
-    return con
+    conn = q.get_koneksi(use_httpfs=False)
+    yield conn
+    conn.close()
 
 
-def test_ringkasan_wilayah_satu_baris_per_wilayah(con):
-    hasil = q.query_ringkasan_wilayah(con)
-    assert hasil.height == 3
-    assert hasil["total_transaksi"].sum() == 100
+def test_filter_berparameter_hanya_wilayah_terpilih(con, data_lokal):
+    df = q.query_tren_bulanan(
+        con,
+        pulau=["Jawa"],
+        variabel="hujan",
+        base_path=data_lokal,
+    )
+    assert df.height > 0
+    assert set(df["pulau"].to_list()) == {"Jawa"}
+    assert "ma_3b" in df.columns
+    assert "sifat_hujan" in df.columns
 
 
-def test_agregasi_temporal_harian_terurut(con):
-    hasil = q.query_agregasi_temporal(con, interval="1 DAY")
-    assert hasil.height == 10
-    assert hasil["periode_waktu"].is_sorted()
+def test_sql_injection_mengembalikan_nol_baris_tanpa_error(con, data_lokal):
+    df = q.query_heatmap_anomali(
+        con,
+        pulau=["Jawa' OR '1'='1"],
+        base_path=data_lokal,
+    )
+    assert df.height == 0
 
 
-def test_distribusi_kategori_total_100_persen(con):
-    hasil = q.query_distribusi_kategori(con)
-    assert hasil["persentase_kontribusi"].sum() == pytest.approx(100.0)
+def test_whitelist_variabel_menolak_kolom_tidak_valid():
+    assert q.validasi_variabel("hujan") == "hujan_mm"
+    assert q.validasi_variabel("neraca") == "neraca_air_mm"
+    assert q.validasi_variabel("suhu") == "tmean"
+    with pytest.raises(ValueError, match="tidak valid"):
+        q.validasi_variabel("kolom_palsu; DROP TABLE")
+
+
+def test_query_lainnya_dan_korelasi_lag(con, data_lokal):
+    kpi = q.query_kpi(con, pulau=["Jawa"], base_path=data_lokal)
+    assert kpi.height == 1
+
+    peta = q.query_peta_grid(con, pulau=["Jawa"], base_path=data_lokal)
+    assert peta.height > 0
+
+    harian = q.query_seri_harian_grid(con, grid_id="G1", base_path=data_lokal)
+    assert harian.height > 0
+
+    tabel = q.query_tabel_detail(con, limit=10, base_path=data_lokal)
+    assert 0 < tabel.height <= 10
+
+    iklim = q.query_indeks_iklim(con, base_path=data_lokal)
+    tren = q.query_tren_bulanan(con, base_path=data_lokal)
+    korelasi = q.hitung_korelasi_lag(tren, iklim, max_lag=3)
+    assert korelasi.height > 0

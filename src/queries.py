@@ -1,155 +1,493 @@
-from typing import List, Optional
+import os
+from pathlib import Path
+from typing import Optional, Sequence
+
 import duckdb
 import polars as pl
 
+DEFAULT_HF_REPO = os.environ.get("HF_DATASET_REPO", "theworldisugly/agroklimat-indonesia")
+DEFAULT_BASE_PATH = f"hf://datasets/{DEFAULT_HF_REPO}"
 
-def _execute_to_polars(con: duckdb.DuckDBPyConnection, sql: str) -> pl.DataFrame:
-    """Helper konversi kueri SQL DuckDB ke Polars DataFrame yang kompatibel lintas versi DuckDB."""
+VALID_VARIABEL = {
+    "hujan": "hujan_mm",
+    "neraca": "neraca_air_mm",
+    "suhu": "tmean",
+}
+
+MUSIM_BULAN = {
+    "DJF": [12, 1, 2],
+    "MAM": [3, 4, 5],
+    "JJA": [6, 7, 8],
+    "SON": [9, 10, 11],
+}
+
+
+def _resolve_base(base_path: Optional[str | Path]) -> str:
+    if base_path is None:
+        return os.environ.get("AGROKLIMAT_BASE_PATH", DEFAULT_BASE_PATH)
+    if isinstance(base_path, Path):
+        return base_path.as_posix()
+    return str(base_path).rstrip("/")
+
+
+def _sumber_tabel(base_path: Optional[str | Path], subpath: str) -> str:
+    base = _resolve_base(base_path)
+    return f"{base}/{subpath}"
+
+
+def get_koneksi(memory_limit: str = "400MB", use_httpfs: bool = True) -> duckdb.DuckDBPyConnection:
+    con = duckdb.connect()
+    con.execute(f"SET memory_limit = '{memory_limit}'")
+    if use_httpfs:
+        try:
+            con.execute("LOAD httpfs")
+        except Exception:
+            con.execute("INSTALL httpfs")
+            con.execute("LOAD httpfs")
+    return con
+
+
+def _execute_to_polars(
+    con: duckdb.DuckDBPyConnection,
+    sql: str,
+    params: Optional[Sequence] = None,
+) -> pl.DataFrame:
+    cur = con.cursor()
     try:
-        return con.sql(sql).pl()
-    except (AttributeError, Exception):
-        return pl.from_arrow(con.execute(sql).arrow())
+        return cur.sql(sql, params=list(params or [])).pl()
+    finally:
+        cur.close()
 
 
-def query_ringkasan_wilayah(con: duckdb.DuckDBPyConnection, table_name: str = "transaksi") -> pl.DataFrame:
-    """Melakukan agregasi metrik data berdasarkan wilayah menggunakan DuckDB in-process.
-
-    Args:
-        con: Koneksi database DuckDB aktif.
-        table_name: Nama tabel atau path file Parquet.
-
-    Returns:
-        pl.DataFrame: DataFrame Polars berisi ringkasan agregasi per wilayah.
-    """
-    sql = f"""
-        SELECT
-            wilayah,
-            COUNT(*) AS total_transaksi,
-            ROUND(AVG(nilai_metrik), 2) AS rata_rata_metrik,
-            ROUND(MIN(nilai_metrik), 2) AS nilai_minimum,
-            ROUND(MAX(nilai_metrik), 2) AS nilai_maksimum,
-            ROUND(SUM(nilai_metrik), 2) AS total_metrik
-        FROM {table_name}
-        GROUP BY wilayah
-        ORDER BY total_transaksi DESC;
-    """
-    return _execute_to_polars(con, sql)
-
-
-def query_agregasi_temporal(
-    con: duckdb.DuckDBPyConnection,
-    table_name: str = "transaksi",
-    time_col: str = "tanggal",
-    interval: str = "1 DAY"
-) -> pl.DataFrame:
-    """Melakukan windowing agregasi waktu menggunakan DuckDB.
-
-    Args:
-        con: Koneksi DuckDB aktif.
-        table_name: Nama tabel atau file Parquet.
-        time_col: Nama kolom bertipe tanggal/waktu.
-        interval: Interval truncating waktu (misal '1 DAY', '1 MONTH').
-
-    Returns:
-        pl.DataFrame: Deret waktu hasil agregasi.
-    """
-    sql = f"""
-        SELECT
-            date_trunc('{interval.split()[-1].lower()}', {time_col}) AS periode_waktu,
-            COUNT(*) AS volume,
-            ROUND(AVG(nilai_metrik), 2) AS rata_nilai,
-            ROUND(SUM(nilai_metrik), 2) AS total_nilai
-        FROM {table_name}
-        GROUP BY 1
-        ORDER BY 1 ASC;
-    """
-    return _execute_to_polars(con, sql)
-
-
-def query_distribusi_kategori(con: duckdb.DuckDBPyConnection, table_name: str = "transaksi") -> pl.DataFrame:
-    """Menghitung sebaran frekuensi dan kontribusi persentase per kategori data."""
-    sql = f"""
-        WITH hitung_total AS (
-            SELECT COUNT(*) AS grand_total FROM {table_name}
+def validasi_variabel(variabel: str) -> str:
+    if variabel not in VALID_VARIABEL:
+        raise ValueError(
+            f"Variabel '{variabel}' tidak valid. Pilihan: {list(VALID_VARIABEL.keys())}"
         )
-        SELECT
-            t.kategori,
-            COUNT(*) AS jumlah_item,
-            ROUND(COUNT(*) * 100.0 / h.grand_total, 2) AS persentase_kontribusi,
-            ROUND(AVG(t.nilai_metrik), 2) AS rata_rata
-        FROM {table_name} t, hitung_total h
-        GROUP BY t.kategori, h.grand_total
-        ORDER BY jumlah_item DESC;
+    return VALID_VARIABEL[variabel]
+
+
+def bangun_filter(
+    pulau: Optional[Sequence[str]] = None,
+    provinsi: Optional[Sequence[str]] = None,
+    bulan_awal: Optional[tuple[int, int]] = None,
+    bulan_akhir: Optional[tuple[int, int]] = None,
+    musim: Optional[str] = None,
+    sembunyikan_cakupan_rendah: bool = False,
+    alias: str = "",
+) -> tuple[str, list]:
+    prefix = f"{alias}." if alias else ""
+    klausa = []
+    params: list = []
+
+    if pulau:
+        ph = ", ".join(["?"] * len(pulau))
+        klausa.append(f"{prefix}pulau IN ({ph})")
+        params.extend(list(pulau))
+
+    if provinsi:
+        ph = ", ".join(["?"] * len(provinsi))
+        klausa.append(f"{prefix}provinsi IN ({ph})")
+        params.extend(list(provinsi))
+
+    if bulan_awal is not None:
+        ym_awal = int(bulan_awal[0]) * 100 + int(bulan_awal[1])
+        klausa.append(f"(CAST({prefix}tahun AS INTEGER) * 100 + {prefix}bulan) >= ?")
+        params.append(ym_awal)
+
+    if bulan_akhir is not None:
+        ym_akhir = int(bulan_akhir[0]) * 100 + int(bulan_akhir[1])
+        klausa.append(f"(CAST({prefix}tahun AS INTEGER) * 100 + {prefix}bulan) <= ?")
+        params.append(ym_akhir)
+
+    if musim and musim in MUSIM_BULAN:
+        bln_list = MUSIM_BULAN[musim]
+        ph = ", ".join(["?"] * len(bln_list))
+        klausa.append(f"{prefix}bulan IN ({ph})")
+        params.extend(bln_list)
+
+    if sembunyikan_cakupan_rendah:
+        klausa.append(f"{prefix}n_titik >= 5")
+
+    where_sql = f"WHERE {' AND '.join(klausa)}" if klausa else ""
+    return where_sql, params
+
+
+def query_ref_wilayah(
+    con: duckdb.DuckDBPyConnection,
+    base_path: Optional[str | Path] = None,
+) -> pl.DataFrame:
+    path = _sumber_tabel(base_path, "agregat/ref_wilayah.parquet")
+    sql = f"""
+        SELECT grid_id, latitude, longitude, provinsi, pulau, elevasi_m, n_titik_prov, cakupan_rendah
+        FROM read_parquet('{path}')
+        ORDER BY pulau, provinsi, grid_id
     """
     return _execute_to_polars(con, sql)
 
 
-def query_top_n(
+def query_indeks_iklim(
     con: duckdb.DuckDBPyConnection,
-    table_name: str = "transaksi",
-    group_col: str = "wilayah",
-    metric_col: str = "nilai_metrik",
-    n: int = 10
+    bulan_awal: Optional[tuple[int, int]] = None,
+    bulan_akhir: Optional[tuple[int, int]] = None,
+    base_path: Optional[str | Path] = None,
 ) -> pl.DataFrame:
-    """Mengambil Top-N grup berdasarkan jumlah agregat tertentu."""
+    path = _sumber_tabel(base_path, "agregat/indeks_iklim.parquet")
+    where_sql, params = bangun_filter(bulan_awal=bulan_awal, bulan_akhir=bulan_akhir)
+    sql = f"""
+        SELECT tahun, bulan, oni, dmi, fase_enso, fase_iod
+        FROM read_parquet('{path}')
+        {where_sql}
+        ORDER BY tahun, bulan
+    """
+    return _execute_to_polars(con, sql, params)
+
+
+def query_kpi(
+    con: duckdb.DuckDBPyConnection,
+    pulau: Optional[Sequence[str]] = None,
+    provinsi: Optional[Sequence[str]] = None,
+    bulan_awal: Optional[tuple[int, int]] = None,
+    bulan_akhir: Optional[tuple[int, int]] = None,
+    musim: Optional[str] = None,
+    sembunyikan_cakupan_rendah: bool = False,
+    base_path: Optional[str | Path] = None,
+) -> pl.DataFrame:
+    path_prov = _sumber_tabel(base_path, "agregat/bulanan_prov.parquet")
+    where_sql, params = bangun_filter(
+        pulau=pulau,
+        provinsi=provinsi,
+        bulan_awal=bulan_awal,
+        bulan_akhir=bulan_akhir,
+        musim=musim,
+        sembunyikan_cakupan_rendah=sembunyikan_cakupan_rendah,
+    )
     sql = f"""
         SELECT
-            {group_col},
-            COUNT(*) AS total_frekuensi,
-            ROUND(SUM({metric_col}), 2) AS akumulasi_metrik
-        FROM {table_name}
-        GROUP BY {group_col}
-        ORDER BY akumulasi_metrik DESC
-        LIMIT {n};
+            ROUND(AVG(pct_normal), 1) AS pct_normal_rata,
+            ROUND(AVG(z_hujan), 2) AS z_hujan_rata,
+            MAX(periode_kering_maks) AS periode_kering_terpanjang,
+            COUNT(*) AS jumlah_baris
+        FROM read_parquet('{path_prov}')
+        {where_sql}
     """
-    return _execute_to_polars(con, sql)
+    return _execute_to_polars(con, sql, params)
 
 
-
-def hitung_moving_average_polars(
-    df: pl.DataFrame,
-    col_name: str = "rata_nilai",
-    window_size: int = 7
+def query_tren_bulanan(
+    con: duckdb.DuckDBPyConnection,
+    pulau: Optional[Sequence[str]] = None,
+    provinsi: Optional[Sequence[str]] = None,
+    bulan_awal: Optional[tuple[int, int]] = None,
+    bulan_akhir: Optional[tuple[int, int]] = None,
+    musim: Optional[str] = None,
+    variabel: str = "hujan",
+    sembunyikan_cakupan_rendah: bool = False,
+    base_path: Optional[str | Path] = None,
 ) -> pl.DataFrame:
-    """Menghitung rata-rata bergerak (moving average) menggunakan Polars Expressions.
-
-    Args:
-        df: DataFrame input dengan kolom terurut.
-        col_name: Nama kolom numerik target.
-        window_size: Ukuran jendela geser (misal 7 hari).
-
-    Returns:
-        pl.DataFrame: DataFrame dengan kolom baru berisi nilai moving average.
+    kolom_var = validasi_variabel(variabel)
+    path_prov = _sumber_tabel(base_path, "agregat/bulanan_prov.parquet")
+    where_sql, params = bangun_filter(
+        pulau=pulau,
+        provinsi=provinsi,
+        bulan_awal=bulan_awal,
+        bulan_akhir=bulan_akhir,
+        musim=musim,
+        sembunyikan_cakupan_rendah=sembunyikan_cakupan_rendah,
+    )
+    sql = f"""
+        SELECT
+            tahun,
+            bulan,
+            pulau,
+            AVG({kolom_var}) AS nilai_metrik,
+            AVG(baseline_mean) AS baseline_mean,
+            AVG(baseline_std) AS baseline_std,
+            AVG(z_hujan) AS z_hujan,
+            AVG(pct_normal) AS pct_normal
+        FROM read_parquet('{path_prov}')
+        {where_sql}
+        GROUP BY tahun, bulan, pulau
+        ORDER BY pulau, tahun, bulan
     """
+    df = _execute_to_polars(con, sql, params)
+    if df.height == 0:
+        return df.with_columns(
+            pl.lit(None, dtype=pl.Float64).alias("ma_3b"),
+            pl.lit(None, dtype=pl.Utf8).alias("sifat_hujan"),
+        )
     return df.with_columns(
-        pl.col(col_name)
-        .rolling_mean(window_size=window_size)
+        pl.col("nilai_metrik")
+        .rolling_mean(window_size=3, min_samples=1)
+        .over("pulau")
         .round(2)
-        .alias(f"ma_{window_size}d")
+        .alias("ma_3b"),
+        pl.when(pl.col("pct_normal") < 85.0)
+        .then(pl.lit("Bawah Normal"))
+        .when(pl.col("pct_normal") <= 115.0)
+        .then(pl.lit("Normal"))
+        .otherwise(pl.lit("Atas Normal"))
+        .alias("sifat_hujan"),
     )
 
 
-def deteksi_anomali_iqr_polars(
-    df: pl.DataFrame,
-    col_name: str = "nilai_metrik",
-    multiplier: float = 1.5
+def hitung_korelasi_lag(
+    df_tren_pulau: pl.DataFrame,
+    df_iklim: pl.DataFrame,
+    max_lag: int = 6,
 ) -> pl.DataFrame:
-    """Mendeteksi data pencilan (outlier) menggunakan metode Interquartile Range (IQR) di Polars.
-
-    Args:
-        df: DataFrame input.
-        col_name: Nama kolom numerik.
-        multiplier: Faktor pengali IQR (default 1.5).
-
-    Returns:
-        pl.DataFrame: DataFrame dengan kolom boolean 'is_outlier'.
-    """
-    q1 = df[col_name].quantile(0.25)
-    q3 = df[col_name].quantile(0.75)
-    iqr = q3 - q1
-    lower_bound = q1 - (multiplier * iqr)
-    upper_bound = q3 + (multiplier * iqr)
-
-    return df.with_columns(
-        ((pl.col(col_name) < lower_bound) | (pl.col(col_name) > upper_bound)).alias("is_outlier")
+    df = (
+        df_tren_pulau.join(
+            df_iklim.select(["tahun", "bulan", "oni", "dmi"]),
+            on=["tahun", "bulan"],
+            how="inner",
+        )
+        .sort(["pulau", "tahun", "bulan"])
     )
+    hasil = []
+    for nama_pulau in df["pulau"].unique().sort().to_list():
+        sub = df.filter(pl.col("pulau") == nama_pulau)
+        for indeks in ["oni", "dmi"]:
+            best_lag = 0
+            best_corr = None
+            for lag in range(0, max_lag + 1):
+                shifted = sub.with_columns(
+                    pl.col(indeks).shift(lag).alias("_indeks_lag")
+                ).drop_nulls(subset=["_indeks_lag", "z_hujan"])
+                if shifted.height < 3:
+                    continue
+                corr = shifted.select(pl.corr("z_hujan", "_indeks_lag")).item()
+                if corr is not None and (best_corr is None or abs(corr) > abs(best_corr)):
+                    best_corr = round(float(corr), 3)
+                    best_lag = lag
+            hasil.append(
+                {
+                    "pulau": nama_pulau,
+                    "indeks": indeks.upper(),
+                    "lag_terbaik": best_lag,
+                    "korelasi": best_corr,
+                }
+            )
+    return pl.DataFrame(hasil)
+
+
+def query_heatmap_anomali(
+    con: duckdb.DuckDBPyConnection,
+    pulau: Optional[Sequence[str]] = None,
+    provinsi: Optional[Sequence[str]] = None,
+    bulan_awal: Optional[tuple[int, int]] = None,
+    bulan_akhir: Optional[tuple[int, int]] = None,
+    musim: Optional[str] = None,
+    sembunyikan_cakupan_rendah: bool = False,
+    base_path: Optional[str | Path] = None,
+) -> pl.DataFrame:
+    path_prov = _sumber_tabel(base_path, "agregat/bulanan_prov.parquet")
+    where_sql, params = bangun_filter(
+        pulau=pulau,
+        provinsi=provinsi,
+        bulan_awal=bulan_awal,
+        bulan_akhir=bulan_akhir,
+        musim=musim,
+        sembunyikan_cakupan_rendah=sembunyikan_cakupan_rendah,
+    )
+    sql = f"""
+        SELECT
+            tahun,
+            bulan,
+            provinsi,
+            pulau,
+            z_hujan,
+            pct_normal,
+            periode_kering_maks,
+            n_titik
+        FROM read_parquet('{path_prov}')
+        {where_sql}
+        ORDER BY tahun, bulan, provinsi
+    """
+    return _execute_to_polars(con, sql, params)
+
+
+def pivot_heatmap_polars(df: pl.DataFrame) -> pl.DataFrame:
+    if df.height == 0:
+        return df
+    df_ym = df.with_columns(
+        (
+            pl.col("tahun").cast(pl.Utf8)
+            + "-"
+            + pl.col("bulan").cast(pl.Utf8).str.zfill(2)
+        ).alias("ym")
+    )
+    return df_ym.pivot(on="ym", index="provinsi", values="z_hujan")
+
+
+def query_peta_grid(
+    con: duckdb.DuckDBPyConnection,
+    pulau: Optional[Sequence[str]] = None,
+    provinsi: Optional[Sequence[str]] = None,
+    bulan_awal: Optional[tuple[int, int]] = None,
+    bulan_akhir: Optional[tuple[int, int]] = None,
+    musim: Optional[str] = None,
+    base_path: Optional[str | Path] = None,
+) -> pl.DataFrame:
+    path_grid = _sumber_tabel(base_path, "agregat/bulanan_grid.parquet")
+    where_sql, params = bangun_filter(
+        pulau=pulau,
+        provinsi=provinsi,
+        bulan_awal=bulan_awal,
+        bulan_akhir=bulan_akhir,
+        musim=musim,
+    )
+    sql = f"""
+        SELECT
+            tahun,
+            bulan,
+            grid_id,
+            latitude,
+            longitude,
+            provinsi,
+            pulau,
+            hujan_mm,
+            z_hujan,
+            pct_normal,
+            periode_kering_maks
+        FROM read_parquet('{path_grid}')
+        {where_sql}
+        ORDER BY tahun, bulan, grid_id
+    """
+    return _execute_to_polars(con, sql, params)
+
+
+def query_seri_harian_grid(
+    con: duckdb.DuckDBPyConnection,
+    grid_id: str,
+    tahun_awal: int = 2016,
+    tahun_akhir: int = 2025,
+    base_path: Optional[str | Path] = None,
+) -> pl.DataFrame:
+    path_bersih = _sumber_tabel(base_path, "bersih/*/*.parquet")
+    sql = f"""
+        SELECT
+            tanggal,
+            grid_id,
+            provinsi,
+            pulau,
+            hujan_mm,
+            hujan_30d,
+            periode_kering_hari,
+            neraca_air_30d,
+            tmean,
+            flag_warmup
+        FROM read_parquet('{path_bersih}', hive_partitioning=true)
+        WHERE grid_id = ? AND tahun BETWEEN ? AND ?
+        ORDER BY tanggal
+    """
+    return _execute_to_polars(con, sql, [grid_id, int(tahun_awal), int(tahun_akhir)])
+
+
+def query_prakiraan(
+    con: duckdb.DuckDBPyConnection,
+    pulau: Optional[Sequence[str]] = None,
+    provinsi: Optional[Sequence[str]] = None,
+    base_path: Optional[str | Path] = None,
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    path_pred = _sumber_tabel(base_path, "agregat/prediksi_bulanan.parquet")
+    path_metrik = _sumber_tabel(base_path, "agregat/metrik_model.parquet")
+    where_sql, params = bangun_filter(pulau=pulau, provinsi=provinsi)
+    sql_pred = f"""
+        SELECT
+            tahun,
+            bulan,
+            target_tahun,
+            target_bulan,
+            provinsi,
+            pulau,
+            kategori_aktual,
+            prediksi_model,
+            prediksi_baseline
+        FROM read_parquet('{path_pred}')
+        {where_sql}
+        ORDER BY target_tahun, target_bulan, provinsi
+    """
+    sql_metrik = f"""
+        SELECT model, macro_f1, akurasi, cm_json, n_latih, n_uji
+        FROM read_parquet('{path_metrik}')
+    """
+    return _execute_to_polars(con, sql_pred, params), _execute_to_polars(con, sql_metrik)
+
+
+def query_tabel_detail(
+    con: duckdb.DuckDBPyConnection,
+    pulau: Optional[Sequence[str]] = None,
+    provinsi: Optional[Sequence[str]] = None,
+    bulan_awal: Optional[tuple[int, int]] = None,
+    bulan_akhir: Optional[tuple[int, int]] = None,
+    musim: Optional[str] = None,
+    sembunyikan_cakupan_rendah: bool = False,
+    limit: int = 500,
+    base_path: Optional[str | Path] = None,
+) -> pl.DataFrame:
+    path_prov = _sumber_tabel(base_path, "agregat/bulanan_prov.parquet")
+    where_sql, params = bangun_filter(
+        pulau=pulau,
+        provinsi=provinsi,
+        bulan_awal=bulan_awal,
+        bulan_akhir=bulan_akhir,
+        musim=musim,
+        sembunyikan_cakupan_rendah=sembunyikan_cakupan_rendah,
+    )
+    params.append(int(limit))
+    sql = f"""
+        SELECT
+            tahun,
+            bulan,
+            provinsi,
+            pulau,
+            ROUND(hujan_mm, 1) AS hujan_mm,
+            ROUND(hari_hujan, 1) AS hari_hujan,
+            periode_kering_maks,
+            ROUND(neraca_air_mm, 1) AS neraca_air_mm,
+            ROUND(tmean, 2) AS tmean,
+            ROUND(z_hujan, 2) AS z_hujan,
+            ROUND(pct_normal, 1) AS pct_normal,
+            n_titik
+        FROM read_parquet('{path_prov}')
+        {where_sql}
+        ORDER BY tahun DESC, bulan DESC, z_hujan ASC
+        LIMIT ?
+    """
+    return _execute_to_polars(con, sql, params)
+
+
+def query_hujan_ekstrem(
+    con: duckdb.DuckDBPyConnection,
+    pulau: Optional[Sequence[str]] = None,
+    provinsi: Optional[Sequence[str]] = None,
+    bulan_awal: Optional[tuple[int, int]] = None,
+    bulan_akhir: Optional[tuple[int, int]] = None,
+    musim: Optional[str] = None,
+    limit: int = 500,
+    base_path: Optional[str | Path] = None,
+) -> pl.DataFrame:
+    path_ekstrem = _sumber_tabel(base_path, "agregat/hujan_ekstrem.parquet")
+    where_sql, params = bangun_filter(
+        pulau=pulau,
+        provinsi=provinsi,
+        bulan_awal=bulan_awal,
+        bulan_akhir=bulan_akhir,
+        musim=musim,
+    )
+    params.append(int(limit))
+    sql = f"""
+        SELECT
+            tanggal,
+            grid_id,
+            provinsi,
+            pulau,
+            ROUND(hujan_mm, 1) AS hujan_mm,
+            ROUND(ambang_p99, 1) AS ambang_p99
+        FROM read_parquet('{path_ekstrem}')
+        {where_sql}
+        ORDER BY hujan_mm DESC, tanggal DESC
+        LIMIT ?
+    """
+    return _execute_to_polars(con, sql, params)
