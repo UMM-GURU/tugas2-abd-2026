@@ -55,7 +55,7 @@ Identitas lengkap (nama, NIM, akun GitHub) dicantumkan di [`identitas.md`](ident
 
 - **Live Dashboard (Streamlit Community Cloud):** https://berita-indonesia-abd.streamlit.app/
 - **Dataset (Hugging Face Datasets):** https://huggingface.co/datasets/RevaTrisdianto/indonesian-news-clean
-- **Video Demo (3–5 Menit):** `https://youtu.be/[video_id]` _(Akan diperbarui pada Final Release)_
+- **Video Demo (3–5 Menit):** https://youtu.be/pJ6Uxa95mgQ
 
 ---
 
