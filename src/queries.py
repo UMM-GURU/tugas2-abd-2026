@@ -28,11 +28,13 @@ import streamlit as st
 
 from src.utils import (
     DATA_PATH,
+    DATASET_URL,
     KATEGORI_HUJAN_LEBAT,
     PARTISI_PATH,
     TANGGAL_MAX,
     TANGGAL_MIN,
     info_variabel,
+    unduh_dataset,
 )
 
 TTL_DETIK = 3600
@@ -119,13 +121,21 @@ def _sumber_data() -> str:
     return f"read_parquet('{path}')"
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner="Menyiapkan dataset cuaca ...")
 def get_koneksi() -> duckdb.DuckDBPyConnection:
-    """Membuat koneksi DuckDB in-memory dengan view `cuaca` yang menunjuk ke file Parquet."""
+    """Membuat koneksi DuckDB in-memory dengan view `cuaca` yang menunjuk ke file Parquet.
+
+    Jika file dataset belum ada (misalnya di Streamlit Community Cloud), file diunduh
+    otomatis dari HuggingFace Datasets lewat utils.unduh_dataset().
+    """
     if not DATA_PATH.exists() and not PARTISI_PATH.exists():
-        raise FileNotFoundError(
-            f"Dataset tidak ditemukan di {DATA_PATH}. Unduh dulu sesuai petunjuk di data/README.md."
-        )
+        try:
+            unduh_dataset()
+        except Exception as e:
+            raise FileNotFoundError(
+                f"Dataset tidak ditemukan di {DATA_PATH} dan gagal diunduh dari {DATASET_URL}: {e}. "
+                "Unduh manual sesuai petunjuk di data/README.md."
+            ) from e
     con = duckdb.connect(database=":memory:")
     con.execute(
         f"CREATE OR REPLACE VIEW cuaca AS SELECT * FROM {_sumber_data()} "
