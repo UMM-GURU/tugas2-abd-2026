@@ -26,14 +26,39 @@ Folder ini digunakan untuk menempatkan dataset yang dipakai dalam dashboard anal
 
 ## Instruksi Pengunduhan & Penyiapan Data
 
-### Opsi A — Unduh file Parquet yang sudah jadi (disarankan)
+### Otomatis saat dashboard dijalankan (tidak perlu langkah apa pun)
 
-Dataset hasil olahan disimpan di HuggingFace Datasets supaya tidak perlu mengambil ulang dari API:
+Jika file `data/cuaca_indonesia.parquet` belum ada, `src/queries.py` (fungsi `get_koneksi()`) otomatis
+mengunduhnya sekali dari HuggingFace Datasets lewat `src/utils.py` (fungsi `unduh_dataset()`).
+Cara ini dipakai di **Streamlit Community Cloud**, yang tidak menjalankan Dockerfile.
+
+- File diunduh dulu ke nama sementara, lalu dicek bahwa isinya benar-benar file Parquet sebelum dipakai,
+  sehingga unduhan yang terputus tidak meninggalkan file rusak.
+- Lokasi file dan alamat unduhan bisa diganti lewat environment variable:
+
+| Variabel | Bawaan | Kegunaan |
+|----------|--------|----------|
+| `CUACA_PARQUET` | `data/cuaca_indonesia.parquet` | Lokasi file dataset |
+| `CUACA_URL` | URL HuggingFace di bawah | Sumber unduhan jika file belum ada |
+
+### Opsi A — Unduh manual file Parquet yang sudah jadi
+
+Dataset hasil olahan disimpan di HuggingFace Datasets:
+[`nurul2604/cuaca-indonesia`](https://huggingface.co/datasets/nurul2604/cuaca-indonesia).
+
+Linux / macOS / Git Bash:
 
 ```bash
 mkdir -p data
 curl -L -o data/cuaca_indonesia.parquet \
   https://huggingface.co/datasets/nurul2604/cuaca-indonesia/resolve/main/cuaca_indonesia.parquet
+```
+
+Windows PowerShell:
+
+```powershell
+$ProgressPreference = 'SilentlyContinue'
+Invoke-WebRequest -Uri "https://huggingface.co/datasets/nurul2604/cuaca-indonesia/resolve/main/cuaca_indonesia.parquet" -OutFile "data\cuaca_indonesia.parquet"
 ```
 
 ### Opsi B — Bangun ulang dari API Open-Meteo
@@ -80,3 +105,36 @@ Prosesnya memakan waktu sekitar 1,5 jam karena ada jeda antar permintaan untuk m
 | `kategori_cuaca` | Utf8 | Kategori cuaca: Cerah, Berawan, Berkabut, Gerimis, Hujan Ringan/Sedang/Lebat, Badai Petir |
 
 **Catatan:** Data berasal dari model reanalisis ERA5 (resolusi grid sekitar 25 km), bukan pengukuran langsung stasiun BMKG. Nilainya mewakili kondisi rata-rata di sekitar titik koordinat kota.
+
+---
+
+## Catatan Kualitas Data
+
+Hasil pemeriksaan saat membangun query engine:
+
+- **Kategori cuaca yang benar-benar muncul ada 6:** Cerah, Berawan, Gerimis, Hujan Ringan, Hujan Sedang,
+  Hujan Lebat. Kategori *Berkabut* dan *Badai Petir* tidak pernah muncul, sehingga pilihan filter di dashboard
+  diambil dari data (`daftar_kategori()`), bukan dari daftar tetap.
+- **Ada 294 baris bertahun 2026.** Data diambil per jam dalam UTC sampai 31 Desember 2025 pukul 23.00 UTC,
+  yang di WIB/WITA/WIT sudah masuk 1 Januari 2026 (38 kota × 7–9 jam). Sebaliknya, 2021 waktu lokal baru
+  dimulai pukul 07.00 WIB / 08.00 WITA / 09.00 WIT. Dashboard membatasi data ke `tahun` 2021–2025
+  (view `cuaca` di `src/queries.py`), sehingga yang dianalisis **1.665.018 baris**.
+- Sebaran baris per tahun ada di [`docs/benchmark_partisi.md`](../docs/benchmark_partisi.md).
+
+---
+
+## Pengujian dan Dokumentasi Terkait
+
+| Dokumen | Isi |
+|---------|-----|
+| [`docs/queries.md`](../docs/queries.md) | Daftar fungsi kueri (nama, input, output) untuk `app.py` |
+| [`docs/benchmark_partisi.md`](../docs/benchmark_partisi.md) | Perbandingan file tunggal vs partisi per tahun |
+| [`docs/benchmark_caching.md`](../docs/benchmark_caching.md) | Waktu kueri tanpa cache vs dengan `@st.cache_data` |
+| [`tests/`](../tests/) | Tes `pytest` untuk `src/queries.py` dan `src/utils.py` |
+
+Tes memakai dataset tiruan kecil dengan skema yang sama (dibuat otomatis di `tests/conftest.py`),
+sehingga bisa berjalan di GitHub Actions tanpa file Parquet asli:
+
+```bash
+python -m pytest -q
+```
