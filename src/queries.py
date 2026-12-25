@@ -92,6 +92,30 @@ def _append_in_clause(
     params.extend(values)
 
 
+def _to_date(val: Any) -> date | None:
+    """Menormalisasi nilai tanggal/timestamp dari DuckDB menjadi datetime.date."""
+    if val is None:
+        return None
+    return val.date() if hasattr(val, "date") else val
+
+
+def _clamp_limit(limit: int, max_limit: int = 10_000) -> int:
+    """Membatasi parameter LIMIT pada rentang yang aman."""
+    return max(1, min(int(limit), max_limit))
+
+
+def _build_where_from_filters(
+    filters: Sequence[tuple[str, Sequence[str] | None]],
+) -> tuple[str, list[Any]]:
+    """Membangun klausa WHERE berparameter dari pasangan (kolom, daftar_nilai)."""
+    clauses: list[str] = []
+    params: list[Any] = []
+    for column, values in filters:
+        _append_in_clause(clauses, params, column, values)
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    return where_sql, params
+
+
 def _build_daily_where(
     start_date: date | str | None = None,
     end_date: date | str | None = None,
@@ -147,8 +171,8 @@ def get_filter_options(
     )["bulan"].to_list()
 
     return {
-        "min_date": bounds["min_date"][0] if bounds.height > 0 else None,
-        "max_date": bounds["max_date"][0] if bounds.height > 0 else None,
+        "min_date": _to_date(bounds["min_date"][0]) if bounds.height > 0 else None,
+        "max_date": _to_date(bounds["max_date"][0]) if bounds.height > 0 else None,
         "wilayah": wilayah,
         "payment_label": payments,
         "kategori_jarak": jarak,
@@ -242,12 +266,9 @@ def query_hourly_heatmap(
 ) -> pl.DataFrame:
     """Mengambil pola kepadatan perjalanan dan kecepatan rata-rata per hari x jam."""
     from_expr = resolve_source(source, base_uri)
-    clauses: list[str] = []
-    params: list[Any] = []
-    _append_in_clause(clauses, params, "bulan", bulan)
-    _append_in_clause(clauses, params, "wilayah", wilayah)
-    _append_in_clause(clauses, params, "payment_label", payment_labels)
-    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    where_sql, params = _build_where_from_filters(
+        [("bulan", bulan), ("wilayah", wilayah), ("payment_label", payment_labels)]
+    )
 
     sql = f"""
         SELECT
@@ -347,11 +368,8 @@ def query_top_routes(
 ) -> pl.DataFrame:
     """Mengambil Top-N rute zona jemput -> antar berdasarkan jumlah perjalanan."""
     from_expr = resolve_source(source, base_uri)
-    clauses: list[str] = []
-    params: list[Any] = []
-    _append_in_clause(clauses, params, "pu_borough", wilayah)
-    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    params.append(int(limit))
+    where_sql, params = _build_where_from_filters([("pu_borough", wilayah)])
+    params.append(_clamp_limit(limit))
 
     sql = f"""
         SELECT
@@ -382,11 +400,7 @@ def query_anomaly_summary(
 ) -> pl.DataFrame:
     """Menghitung total dan persentase anomali per wilayah."""
     from_expr = resolve_source(source, base_uri)
-    clauses: list[str] = []
-    params: list[Any] = []
-    _append_in_clause(clauses, params, "bulan", bulan)
-    _append_in_clause(clauses, params, "wilayah", wilayah)
-    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    where_sql, params = _build_where_from_filters([("bulan", bulan), ("wilayah", wilayah)])
 
     sql = f"""
         SELECT
@@ -415,12 +429,10 @@ def query_anomaly_samples(
 ) -> pl.DataFrame:
     """Mengambil sampel sebaran anomali IsolationForest untuk scatter plot."""
     from_expr = resolve_source(source, base_uri)
-    clauses: list[str] = []
-    params: list[Any] = []
-    _append_in_clause(clauses, params, "wilayah", wilayah)
-    _append_in_clause(clauses, params, "kategori_anomali", kategori_anomali)
-    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    params.append(int(limit))
+    where_sql, params = _build_where_from_filters(
+        [("wilayah", wilayah), ("kategori_anomali", kategori_anomali)]
+    )
+    params.append(_clamp_limit(limit))
 
     sql = f"""
         SELECT
@@ -508,11 +520,8 @@ def query_model_predictions(
 ) -> pl.DataFrame:
     """Mengambil sampel hasil prediksi vs aktual pada data uji Maret 2024."""
     from_expr = resolve_source(source, base_uri)
-    clauses: list[str] = []
-    params: list[Any] = []
-    _append_in_clause(clauses, params, "wilayah", wilayah)
-    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    params.append(int(limit))
+    where_sql, params = _build_where_from_filters([("wilayah", wilayah)])
+    params.append(_clamp_limit(limit))
 
     sql = f"""
         SELECT

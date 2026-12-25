@@ -229,3 +229,19 @@ def test_query_ml_outputs_and_quality(con):
     quality = q.query_data_quality(con)
     assert quality.height == 2
     assert quality["urutan"].is_sorted()
+
+
+def test_empty_filter_and_anomaly_filters(con):
+    empty_kpi = q.query_kpi_summary(con, wilayah=["Unknown"])
+    assert empty_kpi["total_trips"][0] == 0
+    assert empty_kpi["avg_fare"][0] == 0.0
+
+    empty_trends = q.query_daily_trends(con, wilayah=["Unknown"])
+    assert empty_trends.is_empty()
+
+    anom_filtered = q.query_anomaly_summary(con, bulan=["2024-01"], wilayah=["Manhattan"])
+    assert anom_filtered.height == 1
+    assert anom_filtered["wilayah"][0] == "Manhattan"
+
+    routes_clamped = q.query_top_routes(con, limit=0)
+    assert routes_clamped.height == 1
