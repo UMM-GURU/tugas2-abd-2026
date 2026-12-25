@@ -411,6 +411,83 @@ def run_anomaly_detection(con: duckdb.DuckDBPyConnection, processed_dir: Path) -
     gc.collect()
 
 
+def _build_hgb_regressor() -> HistGradientBoostingRegressor:
+    """Membuat instance HistGradientBoostingRegressor dengan hyperparameter standar."""
+    return HistGradientBoostingRegressor(
+        max_iter=150,
+        max_depth=8,
+        learning_rate=0.08,
+        l2_regularization=1.0,
+        categorical_features=[7, 8, 9],
+        random_state=42,
+    )
+
+
+def _fit_and_evaluate_regressor(
+    estimator: object,
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    X_test: np.ndarray,
+    y_test: np.ndarray,
+    target_label: str,
+    model_name: str,
+) -> tuple[np.ndarray, dict[str, object]]:
+    """Melatih model regresi, memprediksi data uji, dan menghitung metrik evaluasi."""
+    t0 = time.perf_counter()
+    estimator.fit(X_train, y_train)
+    preds = estimator.predict(X_test)
+    metrics = {
+        "target": target_label,
+        "model": model_name,
+        "rmse": round(float(root_mean_squared_error(y_test, preds)), 3),
+        "mae": round(float(mean_absolute_error(y_test, preds)), 3),
+        "r2": round(float(r2_score(y_test, preds)), 4),
+        "mape_pct": round(float(mean_absolute_percentage_error(y_test, preds) * 100.0), 2),
+        "train_rows": len(X_train),
+        "test_rows": len(X_test),
+        "train_seconds": round(time.perf_counter() - t0, 2),
+    }
+    return preds, metrics
+
+
+def _compute_feature_importance(
+    estimator: object,
+    X_test: np.ndarray,
+    y_test: np.ndarray,
+    feature_cols: list[str],
+    feature_labels: dict[str, str],
+    target_label: str,
+) -> list[dict[str, object]]:
+    """Menghitung permutation feature importance pada subset data uji."""
+    perm = permutation_importance(
+        estimator, X_test[:20_000], y_test[:20_000], n_repeats=5, random_state=42, n_jobs=-1
+    )
+    return [
+        {
+            "target": target_label,
+            "fitur_kode": col,
+            "fitur": feature_labels[col],
+            "importance_mean": round(float(perm.importances_mean[idx]), 4),
+            "importance_std": round(float(perm.importances_std[idx]), 4),
+        }
+        for idx, col in enumerate(feature_cols)
+    ]
+
+
+def _configure_duckdb_connection(
+    tmp_dir: str,
+    threads: int,
+    memory_limit: str,
+) -> duckdb.DuckDBPyConnection:
+    """Membuat koneksi DuckDB out-of-core dengan batas memori dan direktori sementara."""
+    con = duckdb.connect()
+    con.execute(f"SET threads = {int(threads)}")
+    con.execute(f"SET memory_limit = '{memory_limit}'")
+    con.execute(f"SET temp_directory = '{Path(tmp_dir).as_posix()}'")
+    con.execute("SET preserve_insertion_order = false")
+    return con
+
+
 def train_and_evaluate_models(con: duckdb.DuckDBPyConnection, processed_dir: Path) -> None:
     """Melatih model prediksi tarif dan durasi dengan Temporal Train/Test Split & Float32."""
     cleaned_path = (processed_dir / "trips_cleaned.parquet").as_posix()
@@ -491,98 +568,32 @@ def train_and_evaluate_models(con: duckdb.DuckDBPyConnection, processed_dir: Pat
     y_dur_train = df_train["duration_min"].to_numpy().astype(np.float32)
     y_dur_test = df_test["duration_min"].to_numpy().astype(np.float32)
 
-    metrics_rows = []
-    importance_rows = []
+    metrics_rows: list[dict[str, object]] = []
+    importance_rows: list[dict[str, object]] = []
 
-    # 1. Baseline Ridge Regression (Fare)
-    t0 = time.perf_counter()
     ridge_fare = make_pipeline(StandardScaler(), Ridge(alpha=1.0))
-    ridge_fare.fit(X_train, y_fare_train)
-    pred_fare_ridge = ridge_fare.predict(X_test)
-    metrics_rows.append({
-        "target": "Tarif (USD)",
-        "model": "Ridge Regression (Baseline)",
-        "rmse": round(float(root_mean_squared_error(y_fare_test, pred_fare_ridge)), 3),
-        "mae": round(float(mean_absolute_error(y_fare_test, pred_fare_ridge)), 3),
-        "r2": round(float(r2_score(y_fare_test, pred_fare_ridge)), 4),
-        "mape_pct": round(float(mean_absolute_percentage_error(y_fare_test, pred_fare_ridge) * 100.0), 2),
-        "train_rows": len(X_train),
-        "test_rows": len(X_test),
-        "train_seconds": round(time.perf_counter() - t0, 2),
-    })
-
-    # 2. HistGradientBoostingRegressor (Fare)
-    t0 = time.perf_counter()
-    hgb_fare = HistGradientBoostingRegressor(
-        max_iter=150,
-        max_depth=8,
-        learning_rate=0.08,
-        l2_regularization=1.0,
-        categorical_features=[7, 8, 9],
-        random_state=42,
+    _, ridge_metrics = _fit_and_evaluate_regressor(
+        ridge_fare, X_train, y_fare_train, X_test, y_fare_test, "Tarif (USD)", "Ridge Regression (Baseline)"
     )
-    hgb_fare.fit(X_train, y_fare_train)
-    pred_fare_hgb = hgb_fare.predict(X_test)
-    metrics_rows.append({
-        "target": "Tarif (USD)",
-        "model": "HistGradientBoostingRegressor",
-        "rmse": round(float(root_mean_squared_error(y_fare_test, pred_fare_hgb)), 3),
-        "mae": round(float(mean_absolute_error(y_fare_test, pred_fare_hgb)), 3),
-        "r2": round(float(r2_score(y_fare_test, pred_fare_hgb)), 4),
-        "mape_pct": round(float(mean_absolute_percentage_error(y_fare_test, pred_fare_hgb) * 100.0), 2),
-        "train_rows": len(X_train),
-        "test_rows": len(X_test),
-        "train_seconds": round(time.perf_counter() - t0, 2),
-    })
+    metrics_rows.append(ridge_metrics)
 
-    # Permutation importance pada subset uji 20.000 baris untuk efisiensi
-    perm_fare = permutation_importance(
-        hgb_fare, X_test[:20_000], y_fare_test[:20_000], n_repeats=5, random_state=42, n_jobs=-1
+    hgb_fare = _build_hgb_regressor()
+    pred_fare_hgb, fare_metrics = _fit_and_evaluate_regressor(
+        hgb_fare, X_train, y_fare_train, X_test, y_fare_test, "Tarif (USD)", "HistGradientBoostingRegressor"
     )
-    for idx, col in enumerate(feature_cols):
-        importance_rows.append({
-            "target": "Tarif (USD)",
-            "fitur_kode": col,
-            "fitur": feature_labels[col],
-            "importance_mean": round(float(perm_fare.importances_mean[idx]), 4),
-            "importance_std": round(float(perm_fare.importances_std[idx]), 4),
-        })
+    metrics_rows.append(fare_metrics)
+    importance_rows.extend(
+        _compute_feature_importance(hgb_fare, X_test, y_fare_test, feature_cols, feature_labels, "Tarif (USD)")
+    )
 
-    # 3. HistGradientBoostingRegressor (Durasi)
-    t0 = time.perf_counter()
-    hgb_dur = HistGradientBoostingRegressor(
-        max_iter=150,
-        max_depth=8,
-        learning_rate=0.08,
-        l2_regularization=1.0,
-        categorical_features=[7, 8, 9],
-        random_state=42,
+    hgb_dur = _build_hgb_regressor()
+    pred_dur_hgb, dur_metrics = _fit_and_evaluate_regressor(
+        hgb_dur, X_train, y_dur_train, X_test, y_dur_test, "Durasi (Menit)", "HistGradientBoostingRegressor"
     )
-    hgb_dur.fit(X_train, y_dur_train)
-    pred_dur_hgb = hgb_dur.predict(X_test)
-    metrics_rows.append({
-        "target": "Durasi (Menit)",
-        "model": "HistGradientBoostingRegressor",
-        "rmse": round(float(root_mean_squared_error(y_dur_test, pred_dur_hgb)), 3),
-        "mae": round(float(mean_absolute_error(y_dur_test, pred_dur_hgb)), 3),
-        "r2": round(float(r2_score(y_dur_test, pred_dur_hgb)), 4),
-        "mape_pct": round(float(mean_absolute_percentage_error(y_dur_test, pred_dur_hgb) * 100.0), 2),
-        "train_rows": len(X_train),
-        "test_rows": len(X_test),
-        "train_seconds": round(time.perf_counter() - t0, 2),
-    })
-
-    perm_dur = permutation_importance(
-        hgb_dur, X_test[:20_000], y_dur_test[:20_000], n_repeats=5, random_state=42, n_jobs=-1
+    metrics_rows.append(dur_metrics)
+    importance_rows.extend(
+        _compute_feature_importance(hgb_dur, X_test, y_dur_test, feature_cols, feature_labels, "Durasi (Menit)")
     )
-    for idx, col in enumerate(feature_cols):
-        importance_rows.append({
-            "target": "Durasi (Menit)",
-            "fitur_kode": col,
-            "fitur": feature_labels[col],
-            "importance_mean": round(float(perm_dur.importances_mean[idx]), 4),
-            "importance_std": round(float(perm_dur.importances_std[idx]), 4),
-        })
 
     pl.DataFrame(metrics_rows).write_parquet(processed_dir / "model_metrics.parquet")
     pl.DataFrame(importance_rows).write_parquet(processed_dir / "model_feature_importance.parquet")
@@ -618,18 +629,19 @@ def run_pipeline(
     print(f"[INFO] Ditemukan {len(trip_files)} file Parquet mentah.")
 
     with tempfile.TemporaryDirectory() as tmp_dir:
-        con = duckdb.connect()
-        con.execute(f"SET threads = {int(threads)}")
-        con.execute(f"SET memory_limit = '{memory_limit}'")
-        con.execute(f"SET temp_directory = '{Path(tmp_dir).as_posix()}'")
-        con.execute("SET preserve_insertion_order = false")
+        con = _configure_duckdb_connection(tmp_dir, threads=threads, memory_limit=memory_limit)
 
         cleaned_file = processed_dir / "trips_cleaned.parquet"
         if skip_clean and cleaned_file.exists():
             clean_count = con.execute(
                 f"SELECT COUNT(*) FROM read_parquet('{cleaned_file.as_posix()}')"
             ).fetchone()[0]
-            stats = {"raw_count": 0, "valid_time_count": 0, "valid_metrics_count": 0, "clean_count": int(clean_count)}
+            stats = {
+                "raw_count": 0,
+                "valid_time_count": 0,
+                "valid_metrics_count": 0,
+                "clean_count": int(clean_count),
+            }
             print(f"[1/4] Dilewati (--skip-clean): memakai {cleaned_file.name} ({clean_count:,} baris)")
         else:
             print("[1/4] Membersihkan & menstandardisasi data skala besar di DuckDB ...")
