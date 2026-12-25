@@ -44,11 +44,11 @@ Layanan transportasi taksi perkotaan di New York City (NYC) menghasilkan jutaan 
 flowchart TD
     A["Dataset Mentah NYC TLC Q1 2024 (3 Parquet + Zone CSV)"] --> B["DuckDB Out-of-Core Engine (Cleaning, Deduplikasi, Join Zona)"]
     B -->|Tabel Bersih & Agregasi Ringan| C["Polars + Scikit-Learn (Deteksi Anomali & Model Regresi)"]
-    C -->|Output Parquet Olahan| H["HuggingFace Datasets (Parquet Publik)"]
+    C -->|Output Parquet Olahan| H["HuggingFace Datasets (IniGipp/tugas2bigdata)"]
     H -->|read_parquet hf:// + Query Berparameter| D["DuckDB Query Engine (src/queries.py)"]
     D -->|Hasil Ringkas Terstruktur| E["Streamlit Caching (@st.cache_resource & @st.cache_data)"]
-    E --> F["Interactive Sidebar Filters & KPI Cards"]
-    F --> G["Plotly Interactive Charts & Narasi Insight (Streamlit Cloud)"]
+    E --> F["Sidebar Global Filters & KPI Strip"]
+    F --> G["Multi-Page Plotly Dashboard (app.py + pages/ di Streamlit Cloud)"]
 ```
 
 ---
@@ -70,17 +70,18 @@ flowchart TD
 
 ---
 
-## 5. Rencana Tampilan Dashboard (Wireframe & Fitur UI)
+## 5. Rencana & Struktur Tampilan Dashboard (Multi-Page UI)
 
 1. **Header & Key Metrics KPI:**
-   - 4 Kartu metrik (`st.metric`): Total Perjalanan Terfilter, Rata-rata Tarif (USD), Rata-rata Jarak (mil), dan Tingkat Anomali / Rata-rata Tip (%).
-2. **Filter Interaktif (Sidebar):**
-   - Rentang tanggal / bulan (`st.date_input`), pemilihan *borough* (`st.multiselect`), metode pembayaran (`st.multiselect`), serta kategori jarak (`st.multiselect`).
-3. **Panel Visualisasi Utama (Minimal 6 Grafik, >= 3 Jenis Plotly):**
-   - **Tab 1 — Tren Temporal & Volume:** Line chart tren perjalanan & rata-rata tarif harian + moving average, serta Heatmap jam sibuk vs hari dalam minggu.
-   - **Tab 2 — Analisis Wilayah & Rute:** Bar chart perbandingan antar-*borough*, Box plot distribusi tarif per kategori jarak/wilayah, serta tabel/bar Top Rute Zona.
-   - **Tab 3 — Deteksi Anomali & Model ML:** Stacked/grouped bar tingkat anomali per wilayah, Scatter plot sebaran anomali (`IsolationForest`) & Actual vs Predicted tarif/durasi, serta Feature Importance & tabel metrik evaluasi model.
-   - **Tab 4 — Kualitas Data & Cuplikan:** Funnel/bar audit pembersihan data dan tabel ringkasan terfilter yang aman terhadap hasil kosong.
+   - 4 Kartu metrik (`st.metric`): Total Perjalanan, Rata-rata Tarif (USD), Rata-rata Jarak (mil), dan Rata-rata Tip (%).
+2. **Filter Global Interaktif (Sidebar):**
+   - Rentang tanggal (`st.date_input`), pemilihan *borough* (`st.multiselect`), metode pembayaran (`st.multiselect`), serta kategori jarak (`st.multiselect`).
+3. **Navigasi Multi-Halaman (`app.py` + `pages/`):**
+   - **Halaman 1 — Ringkasan & Tren (`pages/1_Ringkasan_Tren.py`):** Line chart tren volume & tarif harian dengan *moving average* 7 hari, serta Heatmap kepadatan dan kecepatan rata-rata per hari × jam.
+   - **Halaman 2 — Wilayah & Rute (`pages/2_Wilayah_Rute.py`):** Bar chart Top-N rute terpadat, perbandingan antar-*borough* & metode bayar, serta grafik kuantil distribusi tarif (min, median, P95, max).
+   - **Halaman 3 — Anomali & Model ML (`pages/3_Anomali_ML.py`):** Bar chart tingkat & komposisi anomali per *borough*, scatter plot `IsolationForest`, perbandingan metrik model regresi (`Ridge` vs `HistGradientBoostingRegressor`), *feature importance*, dan scatter *actual vs predicted* data uji Maret 2024.
+   - **Halaman 4 — Simulasi (`pages/4_Simulasi.py`):** Estimator interaktif tarif, durasi, tip, dan risiko kemacetan/anomali berdasarkan skenario jarak, jam, hari, *borough*, dan metode pembayaran.
+   - **Halaman 5 — Kualitas & Insight (`pages/5_Kualitas_Insight.py`):** 6 narasi insight dinamis bernomor, funnel audit penyaringan data pipeline, serta cuplikan tabel terfilter yang aman terhadap hasil kosong.
 
 ---
 
@@ -90,6 +91,6 @@ Setiap anggota memegang satu peran, dan nilai perorangan dihitung dari rubrik pe
 
 | Anggota Tim | Peran | Tanggung Jawab Utama di Phase 1 – 4 |
 |-------------|-------|-------------------------------------|
-| Anggota 1 | Data Backend | `scripts/unduh_data.py`, `src/pipeline.py`, `src/queries.py`, `tests/`, `data/README.md`, unggah Parquet ke HuggingFace Datasets |
-| Anggota 2 | Aplikasi Frontend | `app.py`, `.streamlit/config.toml`: filter interaktif, >= 6 visualisasi Plotly, `@st.cache_data`, kartu KPI, dan >= 5 narasi insight |
-| Muhammad Nabil Farras Sulthan (`@mnabilfs`) | Repo & Deploy Maintainer | Inisiasi repo & branch protection, review PR, `.github/` CI & cron keep-alive, `Dockerfile`, `requirements.txt`, deploy Streamlit Cloud, `README.md`, rilis `v1.0` |
+| Aglifah Alfarabi Basri (`@aglifahalfb`) | Data Backend | `scripts/unduh_data.py`, `src/pipeline.py`, `src/queries.py`, `tests/test_queries.py`, `data/README.md`, unggah Parquet olahan ke HuggingFace Datasets (`IniGipp/tugas2bigdata`) |
+| Rikza Ahmad Nur Muhammad (`@SaKaSe2`) | Aplikasi Frontend | `.streamlit/config.toml`, `app.py`, `pages/ui_core.py`, `pages/1_Ringkasan_Tren.py` s.d. `pages/5_Kualitas_Insight.py`: filter sidebar, KPI, >= 6 grafik Plotly, `@st.cache_data`, simulasi, dan narasi insight |
+| Muhammad Nabil Farras Sulthan (`@mnabilfs`) | Repo & Deploy Maintainer | Inisiasi repo & branch protection, review & merge PR, `.github/` CI & cron keep-alive, `Dockerfile`, `.dockerignore`, `requirements.txt`, `docs/architecture.md`, deploy Streamlit Community Cloud, `README.md`, rilis `v1.0` |

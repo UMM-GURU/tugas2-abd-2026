@@ -1,6 +1,6 @@
 # Identitas Kelompok
 
-Nama Kelompok: [Nama Kelompok]
+Nama Kelompok: TaxiPulse Analytics
 
 | No  | Nama Lengkap                  | NIM             | Akun GitHub  | Peran                    |
 | :-: | ----------------------------- | --------------- | ------------ | ------------------------ |
