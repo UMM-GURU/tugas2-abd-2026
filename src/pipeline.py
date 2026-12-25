@@ -354,7 +354,7 @@ def run_anomaly_detection(con: duckdb.DuckDBPyConnection, processed_dir: Path) -
     """)
 
     # 2. Sampel berstrata untuk IsolationForest (hemat memori dengan Float32)
-    df_sample = con.execute(f"""
+    df_sample = con.sql(f"""
         SELECT
             bulan,
             pu_borough AS wilayah,
@@ -446,13 +446,13 @@ def train_and_evaluate_models(con: duckdb.DuckDBPyConnection, processed_dir: Pat
         FROM read_parquet('{cleaned_path}')
     """
 
-    df_train = con.execute(f"""
+    df_train = con.sql(f"""
         {base_select}
         WHERE bulan IN ('{TRAIN_MONTHS[0]}', '{TRAIN_MONTHS[1]}')
         USING SAMPLE {TRAIN_SAMPLE_SIZE} ROWS (RESERVOIR, 42);
     """).pl()
 
-    df_test = con.execute(f"""
+    df_test = con.sql(f"""
         {base_select}
         WHERE bulan = '{TEST_MONTH}'
         USING SAMPLE {TEST_SAMPLE_SIZE} ROWS (RESERVOIR, 99);
@@ -604,7 +604,13 @@ def train_and_evaluate_models(con: duckdb.DuckDBPyConnection, processed_dir: Pat
     gc.collect()
 
 
-def run_pipeline(raw_dir: Path = RAW_DIR, processed_dir: Path = PROCESSED_DIR) -> dict[str, int]:
+def run_pipeline(
+    raw_dir: Path = RAW_DIR,
+    processed_dir: Path = PROCESSED_DIR,
+    threads: int = 2,
+    memory_limit: str = "4GB",
+    skip_clean: bool = False,
+) -> dict[str, int]:
     """Menjalankan keseluruhan pipeline end-to-end."""
     t_start = time.perf_counter()
     trip_files, lookup_file = validate_raw_inputs(raw_dir)
@@ -613,15 +619,24 @@ def run_pipeline(raw_dir: Path = RAW_DIR, processed_dir: Path = PROCESSED_DIR) -
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         con = duckdb.connect()
-        con.execute("SET memory_limit = '2GB'")
+        con.execute(f"SET threads = {int(threads)}")
+        con.execute(f"SET memory_limit = '{memory_limit}'")
         con.execute(f"SET temp_directory = '{Path(tmp_dir).as_posix()}'")
         con.execute("SET preserve_insertion_order = false")
 
-        print("[1/4] Membersihkan & menstandardisasi data skala besar di DuckDB ...")
-        stats = build_clean_dataset(con, trip_glob, lookup_file, processed_dir)
-        print(
-            f"      Mentah: {stats['raw_count']:,} baris -> Bersih: {stats['clean_count']:,} baris"
-        )
+        cleaned_file = processed_dir / "trips_cleaned.parquet"
+        if skip_clean and cleaned_file.exists():
+            clean_count = con.execute(
+                f"SELECT COUNT(*) FROM read_parquet('{cleaned_file.as_posix()}')"
+            ).fetchone()[0]
+            stats = {"raw_count": 0, "valid_time_count": 0, "valid_metrics_count": 0, "clean_count": int(clean_count)}
+            print(f"[1/4] Dilewati (--skip-clean): memakai {cleaned_file.name} ({clean_count:,} baris)")
+        else:
+            print("[1/4] Membersihkan & menstandardisasi data skala besar di DuckDB ...")
+            stats = build_clean_dataset(con, trip_glob, lookup_file, processed_dir)
+            print(
+                f"      Mentah: {stats['raw_count']:,} baris -> Bersih: {stats['clean_count']:,} baris"
+            )
 
         print("[2/4] Menghasilkan tabel agregasi ringan (daily, hourly, routes) ...")
         build_aggregations(con, processed_dir)
@@ -643,9 +658,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Pipeline data NYC Yellow Taxi Q1 2024.")
     parser.add_argument("--raw-dir", type=Path, default=RAW_DIR)
     parser.add_argument("--processed-dir", type=Path, default=PROCESSED_DIR)
+    parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--memory-limit", type=str, default="4GB")
+    parser.add_argument("--skip-clean", action="store_true")
     args = parser.parse_args(argv)
     try:
-        run_pipeline(raw_dir=args.raw_dir, processed_dir=args.processed_dir)
+        run_pipeline(
+            raw_dir=args.raw_dir,
+            processed_dir=args.processed_dir,
+            threads=args.threads,
+            memory_limit=args.memory_limit,
+            skip_clean=args.skip_clean,
+        )
     except Exception as exc:
         print(f"[ERROR] Pipeline gagal: {exc}", file=sys.stderr)
         return 1
