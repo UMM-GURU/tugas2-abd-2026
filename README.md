@@ -81,9 +81,9 @@ Identitas lengkap (nama, NIM, akun GitHub, peran) dicantumkan di [`identitas.md`
 
 | No | Nama | Peran | Wilayah Kerja Utama |
 |:--:|------|-------|---------------------|
-| 1 | [Nama Mahasiswa 1] | **Data Backend** | `src/`, `tests/`, `data/README.md`, dataset di HuggingFace Datasets |
-| 2 | [Nama Mahasiswa 2] | **Aplikasi Frontend** | `app.py`, `pages/` (jika ada), `.streamlit/config.toml` |
-| 3 | [Nama Mahasiswa 3] | **Repo & Deploy Maintainer** | `.github/`, `Dockerfile`, `requirements.txt`, `README.md`, pengaturan repo dan Streamlit Community Cloud |
+| 1 | Nurul Istiqomah ([@zeey0809](https://github.com/zeey0809)) | **Repo & Deploy Maintainer** | `.github/`, `Dockerfile`, `requirements.txt`, `README.md`, pengaturan repo dan Streamlit Community Cloud |
+| 2 | Elvira Dwi Irianty Woretma ([@Elviradwi110](https://github.com/Elviradwi110)) | **Data Backend** | `src/`, `tests/`, `data/README.md`, dataset di HuggingFace Datasets |
+| 3 | Anisa Nabila Zahwa ([@anisanabilazh](https://github.com/anisanabilazh)) | **Aplikasi Frontend** | `app.py`, `pages/` (jika ada), `.streamlit/config.toml` |
 
 Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**.
 
@@ -92,7 +92,7 @@ Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**.
 ## Tautan Produk Data
 
 - **Live Dashboard (Streamlit Community Cloud):** `https://[nama-app].streamlit.app`
-- **Dataset Olahan (HuggingFace Datasets):** `https://huggingface.co/datasets/[username_hf]/[nama_dataset]`
+- **Dataset Olahan (HuggingFace Datasets):** https://huggingface.co/datasets/nurul2604/cuaca-indonesia
 - **Video Presentasi (3–4 Menit):** `https://youtu.be/[video_id]` atau Google Drive Link
 
 ---
@@ -152,6 +152,103 @@ Streamlit Community Cloud **tidak memakai Docker**: environment dibangun dari `r
 ├── identitas.md                 # Nama, NIM, akun GitHub, dan peran anggota
 ├── requirements.txt             # Daftar pustaka Python (juga dipakai Streamlit Community Cloud)
 └── README.md                    # Laporan utama proyek tim
+```
+
+---
+
+## Query Engine & Optimasi
+
+Penanggung jawab: Elvira Dwi Irianty Woretma (Data Backend). Kode: [`src/queries.py`](src/queries.py),
+[`src/utils.py`](src/utils.py). Daftar fungsi untuk `app.py`: [`docs/queries.md`](docs/queries.md).
+
+### Cara kerja
+
+- **DuckDB membaca file Parquet langsung** lewat view `cuaca`, tanpa memuat 1,66 juta baris ke memori.
+  Hanya kolom yang disebut di kueri yang dibaca (*column pruning*), dan filter tahun diterapkan saat membaca
+  (*predicate pushdown*).
+- **Hanya hasil agregasi yang dikirim ke dashboard.** Contohnya, tren bulanan berisi 60 baris dan peta berisi
+  38 baris. Tabel detail dibatasi maksimal 10.000 baris.
+- **Semua filter sidebar** (wilayah, kota, rentang tanggal, kategori cuaca) dikumpulkan dalam satu objek
+  `FilterCuaca` dan dikirim ke DuckDB sebagai **parameter (`?`)**, bukan ditempel ke teks SQL.
+- **Teknik SQL analitik** yang dipakai: `SUMMARIZE` (profil data), agregasi per hari/bulan/tahun,
+  window function `RANK() OVER` (peringkat kota per bulan) dan `SUM() OVER` (hujan kumulatif),
+  `quantile_cont` (ambang persentil ke-99), serta z-score terhadap kondisi normal per kota, bulan, dan jam.
+- **Transformasi Polars** pada hasil kueri: moving average, *lag* (perbandingan dengan tahun lalu),
+  dan *pivot* untuk heatmap jam × bulan.
+- **Data dibatasi ke 2021–2025 waktu lokal.** Data diambil per jam dalam UTC, sehingga 294 baris terakhir
+  jatuh ke 1 Januari 2026 waktu lokal. Baris ini disaring di view `cuaca`, sehingga yang dianalisis
+  1.665.018 baris.
+- **Dataset diunduh otomatis** dari HuggingFace Datasets jika file belum ada (dipakai di Streamlit
+  Community Cloud, yang tidak menjalankan Dockerfile). Lihat [`data/README.md`](data/README.md).
+
+### Strategi caching
+
+| Lapisan | Dipakai untuk | Efek |
+|---------|---------------|------|
+| `@st.cache_resource` | Koneksi DuckDB (`get_koneksi`) | Dibuat sekali (±50 ms), lalu dipakai ulang semua pengguna (±0,09 ms) |
+| `@st.cache_data(ttl=3600)` | Setiap fungsi kueri | Hasil kueri dengan filter yang sama diambil dari memori selama 1 jam |
+
+### Hasil uji kecepatan: sebelum vs sesudah caching
+
+Diukur dengan [`benchmark_caching.py`](benchmark_caching.py), filter **semua data (2021–2025)**,
+median dari 5 kali pengukuran. Laporan lengkap (termasuk filter Jawa 2024):
+[`docs/benchmark_caching.md`](docs/benchmark_caching.md).
+
+| Fungsi | Bagian dashboard | Tanpa cache (ms) | Dengan cache (ms) |
+|--------|------------------|-----------------:|------------------:|
+| `kpi_ringkasan` | Header KPI | 98,2 | 0,48 |
+| `tren_temporal` (harian) | Tab 1 | 49,7 | 0,68 |
+| `distribusi_per_provinsi` | Tab 2 | 94,0 | 0,77 |
+| `heatmap_jam_bulan` | Tab 2 | 35,0 | 0,74 |
+| `kejadian_ekstrem` | Tab 2 | 173,0 | 0,65 |
+| `ringkasan_per_kota` | Tab 3 | 71,3 | 0,64 |
+| `data_detail` (10.000 baris) | Tab 4 | 635,5 | 3,59 |
+| `ringkasan_harian` (CSV) | Tab 4 | 202,6 | 21,04 |
+| **Total** | | **1.359,3** | **28,6** |
+
+Dengan cache, semua kueri dashboard selesai sekitar **48× lebih cepat**. Interaksi berulang (pindah tab,
+kembali ke filter sebelumnya, atau pengguna lain dengan filter yang sama) terasa instan.
+
+### Perbaikan kueri lambat saat pengujian
+
+Saat pengujian integrasi dengan dashboard, dua fungsi butuh hampir 1 detik tanpa cache. Penyebabnya
+bukan kueri DuckDB, melainkan cara hasil kueri dipindahkan ke Polars (`fetchall()` mengubah data baris
+per baris menjadi objek Python). Hasil kueri kemudian dipindahkan lewat **Apache Arrow** (format kolom):
+
+| Fungsi | Sebelum (ms) | Sesudah (ms) |
+|--------|-------------:|-------------:|
+| `ringkasan_harian` (±69 ribu baris) | 962 | 203 |
+| `data_detail` (10.000 baris) | 811 | 636 |
+
+`data_detail` tetap sekitar 0,6 detik karena harus mengurutkan seluruh 1,66 juta baris untuk mengambil
+10.000 baris pertama. Waktu ini hanya terjadi sekali per jam untuk tampilan tanpa filter (setelah itu
+dari cache), dan turun ke ±54 ms begitu ada filter, sehingga tidak dioptimalkan lebih lanjut.
+
+### Optimasi partisi Parquet
+
+Diukur dengan [`benchmark_partisi.py`](benchmark_partisi.py); laporan lengkap:
+[`docs/benchmark_partisi.md`](docs/benchmark_partisi.md). Tiga sumber dibandingkan supaya efeknya terpisah:
+
+| Sumber | Ukuran | Hasil |
+|--------|-------:|-------|
+| A. File asli (dibuat Polars) | 25,7 MB | pembanding |
+| B. File tunggal ditulis ulang DuckDB | 15,4 MB | rata-rata **35% lebih cepat** dari A |
+| C. Partisi per tahun (ditulis DuckDB) | 14,0 MB | rata-rata 6% **lebih lambat** dari B untuk kueri berfilter tahun, dan 32% lebih lambat tanpa filter |
+
+Kesimpulan: pada dataset 25,7 MB, partisi per tahun **tidak mempercepat** kueri, karena DuckDB sudah bisa
+melewati data tahun yang tidak diminta lewat statistik min/max kolom `tahun`, sedangkan partisi menambah
+jumlah file yang harus dibuka. Deployment tetap memakai **file tunggal**.
+
+### Pengujian
+
+Folder [`tests/`](tests/) berisi **32 tes `pytest`** untuk semua fungsi di `src/queries.py` dan
+`src/utils.py`. Tes memakai dataset tiruan kecil dengan skema yang sama (dibuat otomatis di
+`tests/conftest.py`), sehingga bisa berjalan di GitHub Actions tanpa file Parquet asli. Hasil kueri
+dibandingkan dengan perhitungan langsung ke file Parquet, jadi tes memeriksa kebenaran angka, bukan
+hanya "tidak error".
+
+```bash
+python -m pytest -q
 ```
 
 ---
