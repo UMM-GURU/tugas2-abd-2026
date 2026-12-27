@@ -38,11 +38,6 @@ from src.utils import (
 
 # ---------------------------------------------------------------------------
 # Konfigurasi halaman & tema visual "Langit Kaca"
-# - Latar langit bergradasi yang bergeser pelan + hujan dan kilat di seluruh layar (canvas)
-# - Kartu kaca transparan (glassmorphism) untuk judul, KPI, sidebar, dan isi tab
-# - Globe 3D titik-titik yang berputar, 38 kota menyala, bisa digeser dengan mouse
-# - Angka KPI berjalan naik setiap kali nilainya berubah
-# Warna dasar diatur di .streamlit/config.toml.
 # ---------------------------------------------------------------------------
 st.set_page_config(
     page_title="CuacaNusa: Cuaca Per Jam 38 Ibu Kota Provinsi (2021–2025)",
@@ -51,13 +46,13 @@ st.set_page_config(
 )
 
 WARNA = {
-    "samudra": "#DCEEFF",                  # latar dasar
-    "palung": "rgba(255,255,255,0.72)",    # latar tooltip grafik
-    "garis": "rgba(10,60,130,0.12)",       # grid grafik
-    "kabut": "#48668A",                    # teks sekunder
-    "embun": "#0A2342",                    # teks utama
-    "langit": "#1F6FE5",                   # aksen utama
-    "gerimis": "#14B4E3",                  # aksen kedua
+    "samudra": "#DCEEFF",
+    "palung": "rgba(255,255,255,0.72)",
+    "garis": "rgba(10,60,130,0.12)",
+    "kabut": "#48668A",
+    "embun": "#0A2342",
+    "langit": "#1F6FE5",
+    "gerimis": "#14B4E3",
 }
 PALET_BIRU = ["#1F6FE5", "#14B4E3", "#0B3D91", "#6FA8F7", "#0E8FB0", "#8FC2FF", "#3550D4", "#5FD3F0"]
 SKALA_BIRU = [[0.0, "#EAF5FF"], [0.4, "#85C8F7"], [0.75, "#1F6FE5"], [1.0, "#0A2A66"]]
@@ -70,7 +65,6 @@ st.markdown(
     html, body, [class*="st-"], .stMarkdown, .stMetric, button, input, textarea {{
         font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     }}
-    /* Langit bergradasi yang bergeser pelan; konten Streamlit dibuat transparan di atasnya */
     body {{
         background: linear-gradient(125deg, #BFE0FF 0%, #E9F5FF 30%, #9FCBFF 60%, #D7ECFF 100%) fixed;
         background-size: 260% 260%;
@@ -81,9 +75,8 @@ st.markdown(
     [data-testid="stHeader"], [data-testid="stBottomBlockContainer"] {{ background: transparent !important; }}
     [data-testid="stAppViewContainer"] {{ position: relative; z-index: 1; }}
 
-    /* Bahan kaca */
     .st-key-cn_hero, div[data-testid="stMetric"], [data-testid="stSidebar"],
-    .stTabs [data-baseweb="tab-panel"], [data-testid="stTabPanel"] {{
+    .stTabs [data-baseweb="tab-panel"], [data-testid="stTabPanel"], .cn-insight {{
         background: rgba(255,255,255,0.46);
         -webkit-backdrop-filter: blur(16px) saturate(150%);
         backdrop-filter: blur(16px) saturate(150%);
@@ -92,7 +85,17 @@ st.markdown(
     }}
     [data-testid="stSidebar"] {{ border-width: 0 1px 0 0; box-shadow: none; }}
 
-    /* Judul */
+    .cn-insight {{
+        border-radius: 16px;
+        padding: 0.85rem 1.1rem;
+        margin: 0.55rem 0 1.1rem 0;
+        color: {WARNA['embun']};
+        font-size: 0.94rem;
+        line-height: 1.55;
+        border-left: 4px solid {WARNA['langit']};
+    }}
+    .cn-insight strong {{ color: #0A2A66; }}
+
     .st-key-cn_hero {{ border-radius: 26px; padding: 1.6rem 1.8rem 0.6rem 1.8rem; margin-bottom: 1.2rem; overflow: hidden; }}
     .cn-judul {{ font-size: clamp(2.6rem, 4.4vw, 4rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1;
         margin: 1.4rem 0 0.8rem 0; padding: 0; white-space: nowrap;
@@ -106,7 +109,6 @@ st.markdown(
         color: {WARNA['langit']}; font-weight: 700; font-size: 0.9rem; }}
     .cn-petunjuk {{ color: {WARNA['kabut']}; font-size: 0.8rem; margin-top: 0.9rem; opacity: 0.8; }}
 
-    /* KPI */
     div[data-testid="stMetric"] {{ border-radius: 18px; padding: 1.05rem 1.2rem; transition: transform .25s ease, box-shadow .25s ease; }}
     div[data-testid="stMetric"]:hover {{ transform: translateY(-4px); box-shadow: 0 24px 40px -22px rgba(11,61,145,0.6), inset 0 1px 0 #fff; }}
     div[data-testid="stMetricLabel"] p {{ color: {WARNA['kabut']}; font-weight: 600; }}
@@ -116,7 +118,19 @@ st.markdown(
     div[data-testid="stMetricDelta"] div {{ color: {WARNA['langit']}; }}
     div[data-testid="stMetricDelta"] svg {{ display: none; }}
 
-    /* Tab */
+    button[data-testid="stSidebarCollapseButton"] span,
+    button[data-testid="stBaseButton-headerNoPadding"] span {{
+        font-size: 0 !important;
+        line-height: 0 !important;
+    }}
+    button[data-testid="stSidebarCollapseButton"]::after,
+    button[data-testid="stBaseButton-headerNoPadding"]::after {{
+        content: "☰";
+        font-size: 1.15rem;
+        line-height: 1;
+        color: {WARNA['embun']};
+    }}
+
     .stTabs [data-baseweb="tab-list"] {{ gap: 0.5rem; border: none; }}
     .stTabs [data-baseweb="tab"], [data-testid="stTab"] {{ padding: 0.55rem 1.1rem !important; border-radius: 999px !important; color: {WARNA['kabut']}; font-weight: 700;
         background: rgba(255,255,255,0.35); border: 1px solid rgba(255,255,255,0.6); transition: all .2s ease; }}
@@ -135,18 +149,15 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Skrip kecil yang dipasang sekali di halaman utama: hujan + kilat di seluruh layar,
-# dan animasi angka KPI. Dijalankan lewat components.html (iframe se-origin dengan halaman).
 components.html(
     """
     <script>
     (function () {
       const P = window.parent, D = P.document;
-      if (P.__cuacanusa) return;  // jangan dipasang dua kali saat Streamlit rerun
+      if (P.__cuacanusa) return;
       P.__cuacanusa = true;
       const hemat = P.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      // ---------- Hujan + kilat ----------
       const kanvas = D.createElement('canvas');
       kanvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0';
       D.body.prepend(kanvas);
@@ -158,7 +169,7 @@ components.html(
         tetes = Array.from({length: Math.round(L * T / 7000)}, () => baru(true));
       }
       function baru(acak) {
-        const z = Math.random();                       // 0 = jauh, 1 = dekat
+        const z = Math.random();
         return {x: Math.random() * (L + 200) - 100, y: acak ? Math.random() * T : -20,
                 v: 6 + z * 10, p: 8 + z * 18, a: 0.10 + z * 0.22, w: 0.6 + z * 0.9};
       }
@@ -181,7 +192,7 @@ components.html(
         kilatBerikut -= dt;
         if (kilatBerikut <= 0) { kilat = 1; petir = buatPetir(); kilatBerikut = 9000 + Math.random() * 9000; }
         if (kilat > 0) {
-          const k = kilat > 0.7 ? 1 : (kilat > 0.55 ? 0.25 : kilat);   // kedip dua kali
+          const k = kilat > 0.7 ? 1 : (kilat > 0.55 ? 0.25 : kilat);
           g.fillStyle = 'rgba(255,255,255,' + (0.45 * k) + ')'; g.fillRect(0, 0, L, T);
           if (petir) {
             g.strokeStyle = 'rgba(255,255,255,' + k + ')'; g.lineWidth = 2.2; g.shadowColor = '#9fdcff'; g.shadowBlur = 18;
@@ -193,9 +204,6 @@ components.html(
       }
       if (!hemat) { ukur(); P.addEventListener('resize', ukur); P.requestAnimationFrame(gambar); }
 
-      // ---------- Angka KPI berjalan ----------
-      // Angka berjalan dari nilai lama ke nilai baru. Teks diubah lewat nodeValue (bukan
-      // mengganti elemen), supaya pembaruan dari Streamlit tetap masuk ke node yang sama.
       const pola = /^(-?[\\d.]+(?:,\\d+)?)(.*)$/;
       const angkaDari = teks => { const m = (teks || '').match(pola); return m ? parseFloat(m[1].replace(/\\./g, '').replace(',', '.')) : 0; };
       function daun(el) { while (el.firstElementChild) el = el.firstElementChild; return el; }
@@ -206,7 +214,7 @@ components.html(
         const des = (m[1].split(',')[1] || '').length, akhir = m[2];
         const tanda = el.__cnTanda = {}, mulai = P.performance.now(), lama = 1100;
         (function langkah(t) {
-          if (el.__cnTanda !== tanda) return;              // ada nilai baru, animasi ini dihentikan
+          if (el.__cnTanda !== tanda) return;
           const u = Math.min(1, Math.max(0, (t - mulai) / lama)), e = 1 - Math.pow(1 - u, 3);
           const tulis = u < 1
             ? (dari + (ke - dari) * e).toLocaleString('id-ID', {minimumFractionDigits: des, maximumFractionDigits: des}) + akhir
@@ -218,7 +226,7 @@ components.html(
       function periksa() {
         D.querySelectorAll('[data-testid="stMetricValue"]').forEach(kotak => {
           const el = daun(kotak), teks = el.textContent.trim();
-          if (teks && teks !== el.__cnTulis) jalankan(el, teks);   // teks berubah bukan karena animasi kita
+          if (teks && teks !== el.__cnTulis) jalankan(el, teks);
         });
       }
       let dijadwal = false;
@@ -232,15 +240,10 @@ components.html(
     """,
     height=0,
 )
-slot_hero = st.empty()  # diisi setelah filter dibaca, supaya globe ikut menyorot kota terpilih
+slot_hero = st.empty()
 
 
 def html_globe(df_lokasi: pl.DataFrame, kota_aktif: set[str]) -> str:
-    """Globe 3D titik-titik (canvas, tanpa library) dengan 38 kota menyala.
-
-    Daratan diambil dari peta daratan 1,5° (assets/daratan_1_5deg.b64, dibuat dari paket
-    global-land-mask). Globe berayun pelan di sekitar Indonesia dan bisa digeser dengan mouse.
-    """
     import json
 
     kota = [
@@ -276,7 +279,7 @@ function proyeksi(la, lo) {
   return [cx + R * x, cy - R * y2, z2];
 }
 const jakarta = KOTA.find(k => k.n === 'Jakarta');
-function busur(a, b, u) {      // titik pada busur lingkaran besar a->b, terangkat di tengah
+function busur(a, b, u) {
   const v = p => [Math.cos(p.la*rad)*Math.cos(p.lo*rad), Math.cos(p.la*rad)*Math.sin(p.lo*rad), Math.sin(p.la*rad)];
   const A = v(a), Bv = v(b), d = Math.acos(Math.min(1, A[0]*Bv[0]+A[1]*Bv[1]+A[2]*Bv[2])) || 1e-6;
   const s1 = Math.sin((1-u)*d)/Math.sin(d), s2 = Math.sin(u*d)/Math.sin(d);
@@ -348,6 +351,27 @@ def tampilkan_hero(df_lokasi: pl.DataFrame, kota_aktif: set[str], jumlah_aktif: 
         with kanan:
             components.html(html_globe(df_lokasi, kota_aktif), height=375)
 
+
+@st.cache_data(show_spinner=False)
+def buat_csv_ringkasan(
+    wilayah: tuple[str, ...],
+    kota: tuple[str, ...],
+    tanggal_mulai: object,
+    tanggal_akhir: object,
+    kategori: tuple[str, ...],
+) -> bytes:
+    """Menghasilkan byte CSV ringkasan harian dengan caching di level app.py."""
+    flt = FilterCuaca(
+        wilayah=list(wilayah),
+        kota=list(kota),
+        tanggal_mulai=tanggal_mulai,
+        tanggal_akhir=tanggal_akhir,
+        kategori=list(kategori),
+    )
+    df_r = ringkasan_harian(flt)
+    return df_r.write_csv().encode("utf-8")
+
+
 # Unduh otomatis dataset dari HuggingFace Datasets jika belum ada di lokal/cloud
 PARQUET_URL = (
     "https://huggingface.co/datasets/nurul2604/cuaca-indonesia/"
@@ -386,6 +410,10 @@ def gaya_chart(fig: go.Figure, judul: str = "", tinggi: int = 440) -> go.Figure:
     fig.update_xaxes(showgrid=False, linecolor=WARNA["garis"], zeroline=False)
     fig.update_yaxes(showgrid=True, gridcolor=WARNA["garis"], zeroline=False)
     return fig
+
+
+def tampilkan_insight(teks_html: str) -> None:
+    st.markdown(f'<div class="cn-insight">{teks_html}</div>', unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -456,6 +484,7 @@ tampilkan_hero(df_lokasi, kota_aktif if (pilihan_wilayah or pilihan_kota) else s
 
 info_var = info_variabel(variabel_utama)
 label_var = f"{info_var['label']} ({info_var['satuan']})"
+satuan_var = info_var["satuan"]
 
 # ---------------------------------------------------------------------------
 # Header: 4 Kartu Metrik KPI
@@ -511,7 +540,7 @@ with col4:
 st.write("")
 
 # ---------------------------------------------------------------------------
-# Panel Visualisasi Utama (4 Tab)
+# Panel Visualisasi Utama (4 Tab, Total 6 Grafik Plotly & 5 Narasi Insight)
 # ---------------------------------------------------------------------------
 tab1, tab2, tab3, tab4 = st.tabs([
     "Tren waktu",
@@ -613,6 +642,21 @@ with tab1:
         fig_tren.update_layout(xaxis_rangeslider_visible=True, hovermode="x unified")
         st.plotly_chart(fig_tren, use_container_width=True)
 
+        # --- Narasi Insight 1: Tren Temporal ---
+        nilai_valid = pdf_tren["nilai"].dropna()
+        if not nilai_valid.empty:
+            idx_maks = nilai_valid.idxmax()
+            puncak_val = float(pdf_tren.loc[idx_maks, "nilai"])
+            puncak_per = str(pdf_tren.loc[idx_maks, "periode"])[:10]
+            rata_tren = float(nilai_valid.mean())
+            tampilkan_insight(
+                f"<strong>Insight Tren ({info_var['label']}):</strong> Pada agregasi per <em>{interval}</em>, "
+                f"rata-rata berada di angka <strong>{format_nilai(rata_tren, satuan_var, desimal=2)}</strong> "
+                f"dengan puncak tertinggi tercatat pada <strong>{puncak_per}</strong> sebesar "
+                f"<strong>{format_nilai(puncak_val, satuan_var, desimal=2)}</strong>; garis <em>moving average</em> "
+                f"({int(jendela_ma)} {interval}) membantu meredam fluktuasi jangka pendek."
+            )
+
 # === TAB 2: DISTRIBUSI & ANOMALI ===
 with tab2:
     st.subheader(f"Distribusi per Provinsi — {label_var}")
@@ -622,11 +666,9 @@ with tab2:
         st.info("Data distribusi tidak tersedia untuk filter saat ini.")
     else:
         pdf_dist = df_dist.to_pandas()
-        palet_box = PALET_BIRU
         fig_box = go.Figure()
 
-        for idx, row in pdf_dist.iterrows():
-            # satu warna untuk semua provinsi: warna di sini tidak membawa arti, posisi yang membedakan
+        for _, row in pdf_dist.iterrows():
             warna_item = WARNA["langit"]
             fig_box.add_trace(
                 go.Box(
@@ -658,6 +700,107 @@ with tab2:
         )
         st.plotly_chart(fig_box, use_container_width=True)
 
+        # --- Narasi Insight 2: Distribusi per Provinsi ---
+        if not pdf_dist.empty and "median" in pdf_dist.columns:
+            baris_tertinggi = pdf_dist.loc[pdf_dist["median"].idxmax()]
+            baris_terendah = pdf_dist.loc[pdf_dist["median"].idxmin()]
+            tampilkan_insight(
+                f"<strong>Insight Sebaran Provinsi:</strong> Median <em>{info_var['label'].lower()}</em> tertinggi "
+                f"tercatat di <strong>{baris_tertinggi['provinsi']}</strong> "
+                f"(<strong>{format_nilai(float(baris_tertinggi['median']), satuan_var, desimal=2)}</strong>), "
+                f"sedangkan median terendah berada di <strong>{baris_terendah['provinsi']}</strong> "
+                f"(<strong>{format_nilai(float(baris_terendah['median']), satuan_var, desimal=2)}</strong>)."
+            )
+
+    # --- Grafik Tambahan 5: Bar Chart Peringkat 10 Kota Terpanas ---
+    st.subheader("Peringkat 10 Ibu Kota dengan Suhu Rata-Rata Tertinggi")
+    df_suhu_kota = ringkasan_per_kota(f, variabel="suhu")
+    if df_suhu_kota.is_empty():
+        st.info("Data peringkat suhu kota tidak tersedia untuk filter saat ini.")
+    else:
+        pdf_panas = (
+            df_suhu_kota.sort("nilai", descending=True)
+            .head(10)
+            .sort("nilai", descending=False)
+            .to_pandas()
+        )
+        pdf_panas["nilai"] = pdf_panas["nilai"].astype(float)
+
+        fig_panas = px.bar(
+            pdf_panas,
+            x="nilai",
+            y="kota",
+            orientation="h",
+            color="nilai",
+            color_continuous_scale=SKALA_BIRU,
+            labels={"nilai": "Suhu Rata-Rata (°C)", "kota": "Ibu Kota Provinsi"},
+        )
+        gaya_chart(
+            fig_panas,
+            "Top 10 Ibu Kota Provinsi Berdasarkan Suhu Rata-Rata (°C)",
+            tinggi=400,
+        )
+        fig_panas.update_layout(xaxis_title="Suhu Rata-Rata (°C)", yaxis_title="Kota")
+        st.plotly_chart(fig_panas, use_container_width=True)
+
+        top_row = pdf_panas.iloc[-1]
+        tampilkan_insight(
+            f"<strong>Insight Kota Terpanas:</strong> Di antara kota yang terfilter, "
+            f"<strong>{top_row['kota']}</strong> menempati peringkat suhu rata-rata tertinggi "
+            f"sebesar <strong>{format_nilai(float(top_row['nilai']), '°C', desimal=2)}</strong>."
+        )
+
+      # --- Grafik Tambahan 6: Bar Chart Persentase Kategori Cuaca ---
+    st.subheader("Komposisi Persentase Kategori Cuaca")
+    df_kat_sampel = data_detail(f, batas=50_000)
+    kolom_kat = next(
+        (c for c in ("kategori_cuaca", "kategori", "kondisi_cuaca", "cuaca") if c in df_kat_sampel.columns),
+        None,
+    )
+    if df_kat_sampel.is_empty() or kolom_kat is None:
+        st.info(
+            f"Data kategori cuaca tidak ditemukan. Kolom tersedia: {df_kat_sampel.columns}"
+        )
+    else:
+        df_kat = (
+            df_kat_sampel.group_by(kolom_kat)
+            .len()
+            .sort("len", descending=True)
+            .rename({kolom_kat: "kategori"})
+        )
+        total_kat = int(df_kat["len"].sum() or 1)
+        pdf_kat = df_kat.with_columns(
+            (pl.col("len") / total_kat * 100.0).alias("persen")
+        ).to_pandas()
+
+        fig_kat = px.bar(
+            pdf_kat,
+            x="kategori",
+            y="persen",
+            color="kategori",
+            color_discrete_sequence=PALET_BIRU,
+            labels={"kategori": "Kategori Cuaca", "persen": "Persentase Observasi (%)"},
+        )
+        gaya_chart(
+            fig_kat,
+            "Persentase Frekuensi Tiap Kategori Cuaca pada Data Terfilter",
+            tinggi=390,
+        )
+        fig_kat.update_layout(
+            xaxis_title="Kategori Cuaca",
+            yaxis_title="Persentase (%)",
+            showlegend=False,
+        )
+        st.plotly_chart(fig_kat, use_container_width=True)
+
+        kat_utama = pdf_kat.iloc[0]
+        tampilkan_insight(
+            f"<strong>Insight Kategori Cuaca:</strong> Kategori dominan pada cuplikan data terfilter "
+            f"adalah <strong>{kat_utama['kategori']}</strong> dengan porsi "
+            f"<strong>{format_persen(float(kat_utama['persen']), desimal=1)}</strong> "
+            f"(<strong>{int(kat_utama['len']):,}</strong>".replace(",", ".") + " jam tercatat)."
+        )
+
     st.subheader(f"Pola Harian & Musiman (Heatmap Jam × Bulan) — {label_var}")
     df_hm = heatmap_jam_bulan(f, variabel=variabel_utama)
     if df_hm.is_empty():
@@ -673,14 +816,12 @@ with tab2:
         z_vals = df_hm.select(kolom_bulan).to_numpy()
         y_jam = df_hm["jam"].to_list()
 
-        skala_hm = SKALA_BIRU
-
         fig_hm = px.imshow(
             z_vals,
             x=label_x,
             y=y_jam,
             aspect="auto",
-            color_continuous_scale=skala_hm,
+            color_continuous_scale=SKALA_BIRU,
             labels={"x": "Bulan", "y": "Jam Lokal (0–23)", "color": label_var},
         )
         gaya_chart(fig_hm, f"Rata-Rata {label_var} Berdasarkan Jam dan Bulan", tinggi=450)
@@ -719,6 +860,11 @@ with tab2:
         st.info("Tidak ditemukan kejadian ekstrem pada ambang tersebut.")
     else:
         st.dataframe(df_ekstrem.to_pandas(), use_container_width=True, height=320)
+        tampilkan_insight(
+            f"<strong>Insight Kejadian Ekstrem:</strong> Pada ambang persentil <strong>{persentil:.3f}</strong> "
+            f"(arah <em>{arah}</em>), teridentifikasi <strong>{df_ekstrem.height}</strong> baris "
+            f"kejadian ekstrem teratas untuk variabel <em>{info_var['label'].lower()}</em>."
+        )
 
 # === TAB 3: PETA WILAYAH / SPASIAL ===
 with tab3:
@@ -769,6 +915,16 @@ with tab3:
         fig_map.update_layout(margin={"r": 10, "t": 50, "l": 10, "b": 10})
         st.plotly_chart(fig_map, use_container_width=True)
 
+        kota_puncak = pdf_kota.loc[pdf_kota["nilai"].idxmax()]
+        total_lebat = int(pdf_kota["jam_hujan_lebat"].sum())
+        tampilkan_insight(
+            f"<strong>Insight Spasial:</strong> <strong>{kota_puncak['kota']}</strong> "
+            f"({kota_puncak['provinsi']}) mencatat nilai <em>{info_var['label'].lower()}</em> tertinggi "
+            f"sebesar <strong>{format_nilai(float(kota_puncak['nilai']), satuan_var, desimal=2)}</strong>, "
+            f"dengan total <strong>{total_lebat:,}".replace(",", ".") + "</strong> jam hujan lebat "
+            f"terakumulasi di seluruh titik yang tampil pada peta."
+        )
+
 # === TAB 4: TABEL DATA DETAIL & UNDUH CSV ===
 with tab4:
     st.subheader("Cuplikan Data Detail (Maksimal 10.000 Baris)")
@@ -780,10 +936,16 @@ with tab4:
         "File CSV berisi ringkasan harian per kota (suhu rata-rata/min/maks, total hujan, "
         "kelembapan, angin, dan jumlah jam hujan lebat) sesuai filter yang aktif."
     )
-    df_ringkas = ringkasan_harian(f)
+    csv_bytes = buat_csv_ringkasan(
+        tuple(pilihan_wilayah),
+        tuple(pilihan_kota),
+        rentang_tanggal[0],
+        rentang_tanggal[1],
+        tuple(pilihan_kategori),
+    )
     st.download_button(
         label="Unduh ringkasan harian (CSV)",
-        data=df_ringkas.write_csv(),
+        data=csv_bytes,
         file_name="cuacanusa_ringkasan_harian.csv",
         mime="text/csv",
     )
