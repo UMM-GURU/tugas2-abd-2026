@@ -8,6 +8,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import polars as pl
 import streamlit as st
+import streamlit.components.v1 as components
 
 from src.queries import (
     FilterCuaca,
@@ -36,79 +37,316 @@ from src.utils import (
 )
 
 # ---------------------------------------------------------------------------
-# Konfigurasi halaman & tema visual
+# Konfigurasi halaman & tema visual "Langit Kaca"
+# - Latar langit bergradasi yang bergeser pelan + hujan dan kilat di seluruh layar (canvas)
+# - Kartu kaca transparan (glassmorphism) untuk judul, KPI, sidebar, dan isi tab
+# - Globe 3D titik-titik yang berputar, 38 kota menyala, bisa digeser dengan mouse
+# - Angka KPI berjalan naik setiap kali nilainya berubah
+# Warna dasar diatur di .streamlit/config.toml.
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="CuacaNusa — Analitik Cuaca Indonesia (2021–2025)",
-    page_icon="🌤️",
+    page_title="CuacaNusa: Cuaca Per Jam 38 Ibu Kota Provinsi (2021–2025)",
+    page_icon="🌧️",
     layout="wide",
 )
 
+WARNA = {
+    "samudra": "#DCEEFF",                  # latar dasar
+    "palung": "rgba(255,255,255,0.72)",    # latar tooltip grafik
+    "garis": "rgba(10,60,130,0.12)",       # grid grafik
+    "kabut": "#48668A",                    # teks sekunder
+    "embun": "#0A2342",                    # teks utama
+    "langit": "#1F6FE5",                   # aksen utama
+    "gerimis": "#14B4E3",                  # aksen kedua
+}
+PALET_BIRU = ["#1F6FE5", "#14B4E3", "#0B3D91", "#6FA8F7", "#0E8FB0", "#8FC2FF", "#3550D4", "#5FD3F0"]
+SKALA_BIRU = [[0.0, "#EAF5FF"], [0.4, "#85C8F7"], [0.75, "#1F6FE5"], [1.0, "#0A2A66"]]
+DATARAN_B64 = (Path(__file__).parent / "assets" / "daratan_1_5deg.b64").read_text().strip()
+
 st.markdown(
-    """
+    f"""
     <style>
-        .cuacanusa-hero {
-            background: linear-gradient(120deg, #0f4c81 0%, #0d9488 55%, #f59e0b 100%);
-            padding: 1.25rem 1.5rem;
-            border-radius: 14px;
-            color: #ffffff;
-            margin-bottom: 1rem;
-            box-shadow: 0 6px 20px rgba(13, 148, 136, 0.22);
-        }
-        .cuacanusa-hero h1 {
-            margin: 0;
-            font-size: 1.85rem;
-            font-weight: 700;
-            color: #ffffff;
-        }
-        .cuacanusa-hero p {
-            margin: 0.35rem 0 0 0;
-            font-size: 0.95rem;
-            color: rgba(255, 255, 255, 0.92);
-        }
-        div[data-testid="stMetric"] {
-            background: linear-gradient(145deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.92));
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            border-left: 5px solid #38bdf8;
-            border-radius: 12px;
-            padding: 0.85rem 1rem;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
-        }
-        div[data-testid="stColumn"]:nth-of-type(1) div[data-testid="stMetric"] {
-            border-left-color: #fb923c;
-        }
-        div[data-testid="stColumn"]:nth-of-type(2) div[data-testid="stMetric"] {
-            border-left-color: #38bdf8;
-        }
-        div[data-testid="stColumn"]:nth-of-type(3) div[data-testid="stMetric"] {
-            border-left-color: #f43f5e;
-        }
-        div[data-testid="stColumn"]:nth-of-type(4) div[data-testid="stMetric"] {
-            border-left-color: #2dd4bf;
-        }
-        .stTabs [data-baseweb="tab-list"] {
-            gap: 8px;
-        }
-        .stTabs [data-baseweb="tab"] {
-            border-radius: 10px 10px 0 0;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-        .stDownloadButton button {
-            background: linear-gradient(90deg, #0d9488, #0284c7);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-weight: 600;
-        }
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    html, body, [class*="st-"], .stMarkdown, .stMetric, button, input, textarea {{
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }}
+    /* Langit bergradasi yang bergeser pelan; konten Streamlit dibuat transparan di atasnya */
+    body {{
+        background: linear-gradient(125deg, #BFE0FF 0%, #E9F5FF 30%, #9FCBFF 60%, #D7ECFF 100%) fixed;
+        background-size: 260% 260%;
+        animation: cn-langit 28s ease-in-out infinite;
+    }}
+    @keyframes cn-langit {{ 0%, 100% {{ background-position: 0% 40%; }} 50% {{ background-position: 100% 60%; }} }}
+    [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-testid="stMain"],
+    [data-testid="stHeader"], [data-testid="stBottomBlockContainer"] {{ background: transparent !important; }}
+    [data-testid="stAppViewContainer"] {{ position: relative; z-index: 1; }}
+
+    /* Bahan kaca */
+    .st-key-cn_hero, div[data-testid="stMetric"], [data-testid="stSidebar"],
+    .stTabs [data-baseweb="tab-panel"], [data-testid="stTabPanel"] {{
+        background: rgba(255,255,255,0.46);
+        -webkit-backdrop-filter: blur(16px) saturate(150%);
+        backdrop-filter: blur(16px) saturate(150%);
+        border: 1px solid rgba(255,255,255,0.7);
+        box-shadow: 0 18px 40px -24px rgba(11,61,145,0.45), inset 0 1px 0 rgba(255,255,255,0.8);
+    }}
+    [data-testid="stSidebar"] {{ border-width: 0 1px 0 0; box-shadow: none; }}
+
+    /* Judul */
+    .st-key-cn_hero {{ border-radius: 26px; padding: 1.6rem 1.8rem 0.6rem 1.8rem; margin-bottom: 1.2rem; overflow: hidden; }}
+    .cn-judul {{ font-size: clamp(2.6rem, 4.4vw, 4rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1;
+        margin: 1.4rem 0 0.8rem 0; padding: 0; white-space: nowrap;
+        background: linear-gradient(100deg, #0A2A66 0%, #1F6FE5 45%, #14B4E3 70%, #0A2A66 100%);
+        background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+        animation: cn-kilap 9s ease-in-out infinite; }}
+    @keyframes cn-kilap {{ 0%, 100% {{ background-position: 0% 0; }} 50% {{ background-position: 100% 0; }} }}
+    .cn-sub {{ color: {WARNA['kabut']}; font-size: 1.05rem; line-height: 1.55; max-width: 34ch; margin: 0; }}
+    .cn-status {{ display: inline-block; margin-top: 1.1rem; padding: 0.35rem 0.9rem; border-radius: 999px;
+        background: rgba(31,111,229,0.10); border: 1px solid rgba(31,111,229,0.25);
+        color: {WARNA['langit']}; font-weight: 700; font-size: 0.9rem; }}
+    .cn-petunjuk {{ color: {WARNA['kabut']}; font-size: 0.8rem; margin-top: 0.9rem; opacity: 0.8; }}
+
+    /* KPI */
+    div[data-testid="stMetric"] {{ border-radius: 18px; padding: 1.05rem 1.2rem; transition: transform .25s ease, box-shadow .25s ease; }}
+    div[data-testid="stMetric"]:hover {{ transform: translateY(-4px); box-shadow: 0 24px 40px -22px rgba(11,61,145,0.6), inset 0 1px 0 #fff; }}
+    div[data-testid="stMetricLabel"] p {{ color: {WARNA['kabut']}; font-weight: 600; }}
+    div[data-testid="stMetricValue"] {{ color: {WARNA['embun']}; font-weight: 800; letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums; font-size: clamp(1.35rem, 2.1vw, 1.95rem); }}
+    div[data-testid="stMetricDelta"] {{ background: transparent !important; padding-left: 0; }}
+    div[data-testid="stMetricDelta"] div {{ color: {WARNA['langit']}; }}
+    div[data-testid="stMetricDelta"] svg {{ display: none; }}
+
+    /* Tab */
+    .stTabs [data-baseweb="tab-list"] {{ gap: 0.5rem; border: none; }}
+    .stTabs [data-baseweb="tab"], [data-testid="stTab"] {{ padding: 0.55rem 1.1rem !important; border-radius: 999px !important; color: {WARNA['kabut']}; font-weight: 700;
+        background: rgba(255,255,255,0.35); border: 1px solid rgba(255,255,255,0.6); transition: all .2s ease; }}
+    .stTabs [aria-selected="true"] {{ color: #FFFFFF; background: linear-gradient(100deg, {WARNA['langit']}, {WARNA['gerimis']});
+        border-color: transparent; box-shadow: 0 10px 22px -12px rgba(31,111,229,0.8); }}
+    .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{ display: none; }}
+    .stTabs [data-baseweb="tab-panel"], [data-testid="stTabPanel"] {{ border-radius: 22px; padding: 1.2rem 1.4rem; margin-top: 0.8rem;
+        animation: cn-muncul 0.4s ease-out; }}
+    @keyframes cn-muncul {{ from {{ opacity: 0; transform: translateY(6px); }} to {{ opacity: 1; transform: none; }} }}
+    h2, h3 {{ color: {WARNA['embun']}; letter-spacing: -0.01em; font-weight: 750; }}
+    .stDownloadButton button {{ background: linear-gradient(100deg, {WARNA['langit']}, {WARNA['gerimis']}); color: #fff;
+        border: none; font-weight: 700; border-radius: 999px; }}
+    @media (prefers-reduced-motion: reduce) {{ *, *::before, *::after {{ animation: none !important; transition: none !important; }} }}
     </style>
-    <div class="cuacanusa-hero">
-        <h1>🌤️ CuacaNusa — Dashboard Analitik Cuaca 38 Ibu Kota Provinsi</h1>
-        <p>Eksplorasi iklim per jam Open-Meteo ERA5 (1 Januari 2021 – 31 Desember 2025) • DuckDB, Polars & Plotly</p>
-    </div>
     """,
     unsafe_allow_html=True,
 )
+
+# Skrip kecil yang dipasang sekali di halaman utama: hujan + kilat di seluruh layar,
+# dan animasi angka KPI. Dijalankan lewat components.html (iframe se-origin dengan halaman).
+components.html(
+    """
+    <script>
+    (function () {
+      const P = window.parent, D = P.document;
+      if (P.__cuacanusa) return;  // jangan dipasang dua kali saat Streamlit rerun
+      P.__cuacanusa = true;
+      const hemat = P.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // ---------- Hujan + kilat ----------
+      const kanvas = D.createElement('canvas');
+      kanvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0';
+      D.body.prepend(kanvas);
+      const g = kanvas.getContext('2d');
+      let L = 0, T = 0, tetes = [], kilat = 0, petir = null, kilatBerikut = 6000;
+      function ukur() {
+        const r = P.devicePixelRatio || 1;
+        L = P.innerWidth; T = P.innerHeight; kanvas.width = L * r; kanvas.height = T * r; g.setTransform(r, 0, 0, r, 0, 0);
+        tetes = Array.from({length: Math.round(L * T / 7000)}, () => baru(true));
+      }
+      function baru(acak) {
+        const z = Math.random();                       // 0 = jauh, 1 = dekat
+        return {x: Math.random() * (L + 200) - 100, y: acak ? Math.random() * T : -20,
+                v: 6 + z * 10, p: 8 + z * 18, a: 0.10 + z * 0.22, w: 0.6 + z * 0.9};
+      }
+      function buatPetir() {
+        let x = L * (0.25 + Math.random() * 0.6), y = 0, titik = [[x, y]];
+        while (y < T * (0.35 + Math.random() * 0.25)) { x += (Math.random() - 0.5) * 60; y += 18 + Math.random() * 26; titik.push([x, y]); }
+        return titik;
+      }
+      let lalu = P.performance.now();
+      function gambar(kini) {
+        const dt = Math.min(50, kini - lalu); lalu = kini;
+        g.clearRect(0, 0, L, T);
+        g.lineCap = 'round';
+        for (const d of tetes) {
+          d.y += d.v * dt / 16; d.x += d.v * 0.22 * dt / 16;
+          if (d.y > T + 30) Object.assign(d, baru(false));
+          g.strokeStyle = 'rgba(25,75,160,' + d.a + ')'; g.lineWidth = d.w;
+          g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - d.p * 0.22, d.y - d.p); g.stroke();
+        }
+        kilatBerikut -= dt;
+        if (kilatBerikut <= 0) { kilat = 1; petir = buatPetir(); kilatBerikut = 9000 + Math.random() * 9000; }
+        if (kilat > 0) {
+          const k = kilat > 0.7 ? 1 : (kilat > 0.55 ? 0.25 : kilat);   // kedip dua kali
+          g.fillStyle = 'rgba(255,255,255,' + (0.45 * k) + ')'; g.fillRect(0, 0, L, T);
+          if (petir) {
+            g.strokeStyle = 'rgba(255,255,255,' + k + ')'; g.lineWidth = 2.2; g.shadowColor = '#9fdcff'; g.shadowBlur = 18;
+            g.beginPath(); petir.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.shadowBlur = 0;
+          }
+          kilat -= dt / 650;
+        }
+        P.requestAnimationFrame(gambar);
+      }
+      if (!hemat) { ukur(); P.addEventListener('resize', ukur); P.requestAnimationFrame(gambar); }
+
+      // ---------- Angka KPI berjalan ----------
+      // Angka berjalan dari nilai lama ke nilai baru. Teks diubah lewat nodeValue (bukan
+      // mengganti elemen), supaya pembaruan dari Streamlit tetap masuk ke node yang sama.
+      const pola = /^(-?[\\d.]+(?:,\\d+)?)(.*)$/;
+      const angkaDari = teks => { const m = (teks || '').match(pola); return m ? parseFloat(m[1].replace(/\\./g, '').replace(',', '.')) : 0; };
+      function daun(el) { while (el.firstElementChild) el = el.firstElementChild; return el; }
+      function jalankan(el, teks) {
+        const node = el.firstChild, m = teks.match(pola);
+        if (!node || node.nodeType !== 3 || !m || hemat) { el.__cnTulis = teks; return; }
+        const ke = angkaDari(teks), dari = el.__cnTulis === undefined ? 0 : angkaDari(el.__cnTulis);
+        const des = (m[1].split(',')[1] || '').length, akhir = m[2];
+        const tanda = el.__cnTanda = {}, mulai = P.performance.now(), lama = 1100;
+        (function langkah(t) {
+          if (el.__cnTanda !== tanda) return;              // ada nilai baru, animasi ini dihentikan
+          const u = Math.min(1, Math.max(0, (t - mulai) / lama)), e = 1 - Math.pow(1 - u, 3);
+          const tulis = u < 1
+            ? (dari + (ke - dari) * e).toLocaleString('id-ID', {minimumFractionDigits: des, maximumFractionDigits: des}) + akhir
+            : teks;
+          el.__cnTulis = tulis; node.nodeValue = tulis;
+          if (u < 1) P.requestAnimationFrame(langkah);
+        })(mulai);
+      }
+      function periksa() {
+        D.querySelectorAll('[data-testid="stMetricValue"]').forEach(kotak => {
+          const el = daun(kotak), teks = el.textContent.trim();
+          if (teks && teks !== el.__cnTulis) jalankan(el, teks);   // teks berubah bukan karena animasi kita
+        });
+      }
+      let dijadwal = false;
+      new P.MutationObserver(() => {
+        if (dijadwal) return; dijadwal = true;
+        P.requestAnimationFrame(() => { dijadwal = false; periksa(); });
+      }).observe(D.body, {childList: true, subtree: true, characterData: true});
+      periksa();
+    })();
+    </script>
+    """,
+    height=0,
+)
+slot_hero = st.empty()  # diisi setelah filter dibaca, supaya globe ikut menyorot kota terpilih
+
+
+def html_globe(df_lokasi: pl.DataFrame, kota_aktif: set[str]) -> str:
+    """Globe 3D titik-titik (canvas, tanpa library) dengan 38 kota menyala.
+
+    Daratan diambil dari peta daratan 1,5° (assets/daratan_1_5deg.b64, dibuat dari paket
+    global-land-mask). Globe berayun pelan di sekitar Indonesia dan bisa digeser dengan mouse.
+    """
+    import json
+
+    kota = [
+        {"n": b["kota"], "p": b["provinsi"], "la": float(b["lat"]), "lo": float(b["lon"]),
+         "a": (not kota_aktif) or (b["kota"] in kota_aktif)}
+        for b in df_lokasi.iter_rows(named=True)
+    ]
+    return (
+        """
+<div id="w" style="position:relative;width:100%;height:370px;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)"><canvas id="c" style="width:100%;height:100%;cursor:grab"></canvas>
+<div id="t" style="position:absolute;pointer-events:none;padding:4px 10px;border-radius:999px;font:600 12px 'Plus Jakarta Sans',system-ui;
+ background:rgba(255,255,255,.85);color:#0A2342;box-shadow:0 6px 16px -8px rgba(11,61,145,.5);opacity:0;transition:opacity .15s"></div></div>
+<style>html,body{margin:0;background:transparent;overflow:hidden}</style>
+<script>
+const KOTA = __KOTA__, B64 = "__DARAT__", LANGKAH = 1.5;
+const hemat = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bit = Uint8Array.from(atob(B64), c => c.charCodeAt(0)), darat = [];
+const nLat = 180 / LANGKAH, nLon = 360 / LANGKAH;
+for (let i = 0; i < nLat; i++) for (let j = 0; j < nLon; j++) {
+  const k = i * nLon + j; if (bit[k >> 3] & (128 >> (k & 7))) darat.push([-90 + LANGKAH * (i + .5), -180 + LANGKAH * (j + .5)]);
+}
+const c = document.getElementById('c'), g = c.getContext('2d'), tip = document.getElementById('t');
+let W, H, R, cx, cy;
+function ukur() { const r = devicePixelRatio || 1; W = c.clientWidth; H = c.clientHeight;
+  c.width = W * r; c.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); R = Math.min(W * 0.42, H * 0.6); cx = W * 0.52; cy = H * 0.54; }
+ukur(); addEventListener('resize', ukur);
+const rad = Math.PI / 180, miring = -8 * rad;
+let putar = 118, tarik = null, lajuTarik = 0, kursor = null, t0 = performance.now();
+function proyeksi(la, lo) {
+  const a = la * rad, b = (lo - putar) * rad;
+  let x = Math.cos(a) * Math.sin(b), y = Math.sin(a), z = Math.cos(a) * Math.cos(b);
+  const y2 = y * Math.cos(miring) - z * Math.sin(miring), z2 = y * Math.sin(miring) + z * Math.cos(miring);
+  return [cx + R * x, cy - R * y2, z2];
+}
+const jakarta = KOTA.find(k => k.n === 'Jakarta');
+function busur(a, b, u) {      // titik pada busur lingkaran besar a->b, terangkat di tengah
+  const v = p => [Math.cos(p.la*rad)*Math.cos(p.lo*rad), Math.cos(p.la*rad)*Math.sin(p.lo*rad), Math.sin(p.la*rad)];
+  const A = v(a), Bv = v(b), d = Math.acos(Math.min(1, A[0]*Bv[0]+A[1]*Bv[1]+A[2]*Bv[2])) || 1e-6;
+  const s1 = Math.sin((1-u)*d)/Math.sin(d), s2 = Math.sin(u*d)/Math.sin(d);
+  const p = [s1*A[0]+s2*Bv[0], s1*A[1]+s2*Bv[1], s1*A[2]+s2*Bv[2]], h = 1 + 0.12 * Math.sin(Math.PI*u);
+  const la = Math.asin(p[2]) / rad, lo = Math.atan2(p[1], p[0]) / rad, q = proyeksi(la, lo);
+  return [cx + (q[0]-cx)*h, cy + (q[1]-cy)*h, q[2]];
+}
+function gambar(kini) {
+  const t = (kini - t0) / 1000;
+  if (!tarik) { lajuTarik *= 0.9; putar += lajuTarik; if (Math.abs(lajuTarik) < 0.02 && !hemat) putar += (118 + 38*Math.sin(t*0.22) - putar) * 0.02; }
+  g.clearRect(0, 0, W, H);
+  const atm = g.createRadialGradient(cx, cy, R*0.9, cx, cy, R*1.16);
+  atm.addColorStop(0, 'rgba(20,180,227,0.35)'); atm.addColorStop(1, 'rgba(20,180,227,0)');
+  g.fillStyle = atm; g.beginPath(); g.arc(cx, cy, R*1.16, 0, 7); g.fill();
+  const laut = g.createRadialGradient(cx - R*.35, cy - R*.4, R*.1, cx, cy, R);
+  laut.addColorStop(0, 'rgba(255,255,255,0.95)'); laut.addColorStop(1, 'rgba(143,194,255,0.55)');
+  g.fillStyle = laut; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 1.2; g.stroke();
+  for (const [la, lo] of darat) { const [x, y, z] = proyeksi(la, lo); if (z <= 0) continue;
+    g.fillStyle = 'rgba(31,111,229,' + (0.18 + 0.55*z) + ')'; g.fillRect(x - 1.1, y - 1.1, 2.2, 2.2); }
+  if (jakarta) KOTA.forEach((k, i) => { if (!k.a || k === jakarta) return;
+    const u = ((t * 0.35 + i * 0.137) % 1); g.beginPath();
+    for (let s = 0; s <= 24; s++) { const [x, y, z] = busur(jakarta, k, s/24); if (z < 0) { g.moveTo(x, y); continue; } s ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = 'rgba(20,180,227,0.28)'; g.lineWidth = 1; g.stroke();
+    const [x, y, z] = busur(jakarta, k, u); if (z > 0) { g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill(); } });
+  let dekat = null, jarak = 14;
+  KOTA.forEach((k, i) => { const [x, y, z] = proyeksi(k.la, k.lo); if (z <= 0) return;
+    const denyut = (t * 0.6 + i * 0.071) % 1, aktif = k.a;
+    if (aktif && !hemat) { g.strokeStyle = 'rgba(20,180,227,' + (1 - denyut) * 0.8 + ')'; g.lineWidth = 1.2;
+      g.beginPath(); g.arc(x, y, 3 + denyut * 11, 0, 7); g.stroke(); }
+    g.shadowColor = '#14B4E3'; g.shadowBlur = aktif ? 10 : 0;
+    g.fillStyle = aktif ? '#ffffff' : 'rgba(72,102,138,0.45)'; g.beginPath(); g.arc(x, y, aktif ? 3.2 : 2.4, 0, 7); g.fill();
+    g.shadowBlur = 0;
+    if (kursor) { const d = Math.hypot(kursor[0] - x, kursor[1] - y); if (d < jarak) { jarak = d; dekat = [k, x, y]; } } });
+  if (dekat) { tip.textContent = dekat[0].n + ', ' + dekat[0].p; tip.style.left = (dekat[1] + 12) + 'px'; tip.style.top = (dekat[2] - 30) + 'px'; tip.style.opacity = 1; }
+  else tip.style.opacity = 0;
+  requestAnimationFrame(gambar);
+}
+c.addEventListener('pointerdown', e => { tarik = e.clientX; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; });
+c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect(); kursor = [e.clientX - r.left, e.clientY - r.top];
+  if (tarik !== null) { lajuTarik = -(e.clientX - tarik) * 0.25; putar += lajuTarik; tarik = e.clientX; } });
+c.addEventListener('pointerup', () => { tarik = null; c.style.cursor = 'grab'; });
+c.addEventListener('pointerleave', () => { kursor = null; });
+requestAnimationFrame(gambar);
+</script>
+"""
+        .replace("__KOTA__", json.dumps(kota))
+        .replace("__DARAT__", DATARAN_B64)
+    )
+
+
+def tampilkan_hero(df_lokasi: pl.DataFrame, kota_aktif: set[str], jumlah_aktif: int) -> None:
+    status = (
+        f"Menampilkan {jumlah_aktif} dari 38 kota sesuai filter"
+        if kota_aktif and jumlah_aktif < 38
+        else "Menampilkan seluruh 38 kota"
+    )
+    with slot_hero.container(key="cn_hero"):
+        kiri, kanan = st.columns([1, 1.25], vertical_alignment="center")
+        with kiri:
+            st.markdown(
+                f"""<h1 class="cn-judul">CuacaNusa</h1>
+                <p class="cn-sub">Cuaca per jam di 38 ibu kota provinsi Indonesia,
+                dari 1 Januari 2021 sampai 31 Desember 2025.</p>
+                <span class="cn-status">{status}</span>
+                <p class="cn-petunjuk">Geser globe untuk memutar, arahkan kursor ke titik untuk melihat nama kota.</p>""",
+                unsafe_allow_html=True,
+            )
+        with kanan:
+            components.html(html_globe(df_lokasi, kota_aktif), height=375)
 
 # Unduh otomatis dataset dari HuggingFace Datasets jika belum ada di lokal/cloud
 PARQUET_URL = (
@@ -135,15 +373,18 @@ if not cek_file_data():
 
 def gaya_chart(fig: go.Figure, judul: str = "", tinggi: int = 440) -> go.Figure:
     fig.update_layout(
-        title={"text": judul, "font": {"size": 16, "color": "#f8fafc"}},
-        paper_bgcolor="rgba(15, 23, 42, 0.35)",
-        plot_bgcolor="rgba(15, 23, 42, 0.55)",
-        font={"color": "#e2e8f0"},
+        title={"text": judul, "font": {"size": 15, "color": WARNA["embun"]}, "x": 0, "xanchor": "left"},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"color": WARNA["kabut"], "family": "Plus Jakarta Sans, system-ui, sans-serif"},
+        colorway=PALET_BIRU,
         height=tinggi,
-        margin={"l": 45, "r": 25, "t": 55, "b": 45},
+        margin={"l": 50, "r": 20, "t": 55, "b": 45},
+        legend={"bgcolor": "rgba(0,0,0,0)", "font": {"color": WARNA["embun"]}},
+        hoverlabel={"bgcolor": WARNA["palung"], "bordercolor": WARNA["langit"], "font": {"color": WARNA["embun"]}},
     )
-    fig.update_xaxes(showgrid=True, gridcolor="rgba(148, 163, 184, 0.14)")
-    fig.update_yaxes(showgrid=True, gridcolor="rgba(148, 163, 184, 0.14)")
+    fig.update_xaxes(showgrid=False, linecolor=WARNA["garis"], zeroline=False)
+    fig.update_yaxes(showgrid=True, gridcolor=WARNA["garis"], zeroline=False)
     return fig
 
 
@@ -154,7 +395,7 @@ df_lokasi = daftar_lokasi()
 opsi_kategori = daftar_kategori()
 
 with st.sidebar:
-    st.header("🎛️ Filter Data")
+    st.header("Filter")
 
     pilihan_wilayah = st.multiselect(
         "Wilayah",
@@ -210,6 +451,9 @@ f = FilterCuaca(
     kategori=pilihan_kategori,
 )
 
+kota_aktif = set(df_kota_tersedia["kota"].to_list()) if not pilihan_kota else set(pilihan_kota)
+tampilkan_hero(df_lokasi, kota_aktif if (pilihan_wilayah or pilihan_kota) else set(), len(kota_aktif))
+
 info_var = info_variabel(variabel_utama)
 label_var = f"{info_var['label']} ({info_var['satuan']})"
 
@@ -222,10 +466,10 @@ jumlah_jam = kpi.get("jumlah_jam") or 0
 col1, col2, col3, col4 = st.columns(4)
 
 if jumlah_jam == 0:
-    col1.metric("🌡️ Suhu Rata-Rata", "-")
-    col2.metric("🌧️ Total Curah Hujan", "-")
-    col3.metric("🔥 Rekor Suhu Tertinggi", "-")
-    col4.metric("☔ Persentase Jam Hujan", "-")
+    col1.metric("Suhu rata-rata", "-")
+    col2.metric("Total curah hujan", "-")
+    col3.metric("Suhu tertinggi", "-")
+    col4.metric("Jam hujan", "-")
     st.warning(
         "Tidak ada data yang sesuai dengan kombinasi filter saat ini. "
         "Coba ubah rentang tanggal, wilayah, atau kategori cuaca di sidebar."
@@ -234,14 +478,14 @@ if jumlah_jam == 0:
 
 with col1:
     st.metric(
-        label="🌡️ Suhu Rata-Rata",
+        label="Suhu rata-rata",
         value=format_nilai(kpi["suhu_rata"], "°C", desimal=1),
         delta=format_delta(kpi["suhu_rata_delta"], "°C vs thn lalu", desimal=1),
     )
 
 with col2:
     st.metric(
-        label="🌧️ Total Curah Hujan",
+        label="Total curah hujan",
         value=format_nilai(kpi["hujan_total_mm"], "mm", desimal=1),
         delta=f"Rata-rata {format_nilai(kpi['hujan_per_kota_mm'], 'mm/kota', desimal=1)}",
         delta_color="off",
@@ -250,7 +494,7 @@ with col2:
 with col3:
     waktu_maks = str(kpi["suhu_maks_waktu"])[:16] if kpi["suhu_maks_waktu"] else "-"
     st.metric(
-        label="🔥 Rekor Suhu Tertinggi",
+        label="Suhu tertinggi",
         value=format_nilai(kpi["suhu_maks"], "°C", desimal=1),
         delta=f"{kpi['suhu_maks_kota']} • {waktu_maks}",
         delta_color="off",
@@ -258,7 +502,7 @@ with col3:
 
 with col4:
     st.metric(
-        label="☔ Persentase Jam Hujan",
+        label="Jam hujan",
         value=format_persen(kpi["persen_jam_hujan"], desimal=1),
         delta=f"Dari {kpi['jumlah_jam']:,}".replace(",", ".") + " jam observasi",
         delta_color="off",
@@ -270,10 +514,10 @@ st.write("")
 # Panel Visualisasi Utama (4 Tab)
 # ---------------------------------------------------------------------------
 tab1, tab2, tab3, tab4 = st.tabs([
-    "📈 Tren Temporal",
-    "📊 Distribusi & Anomali",
-    "🗺️ Peta Wilayah",
-    "📋 Tabel Data Detail",
+    "Tren waktu",
+    "Distribusi & anomali",
+    "Peta wilayah",
+    "Data detail",
 ])
 
 # === TAB 1: TREN TEMPORAL ===
@@ -322,7 +566,7 @@ with tab1:
         df_tren_ma = tambah_moving_average(df_tren, jendela=int(jendela_ma))
         pdf_tren = df_tren_ma.to_pandas()
         kolom_ma = f"ma_{int(jendela_ma)}"
-        palet_kota = px.colors.qualitative.Vivid
+        palet_kota = PALET_BIRU
 
         if mode_per_kota and "kota" in pdf_tren.columns:
             fig_tren = px.line(
@@ -346,8 +590,8 @@ with tab1:
                     y=pdf_tren["nilai"],
                     mode="lines",
                     name=f"Nilai ({interval})",
-                    line={"color": "#38bdf8", "width": 1.6},
-                    opacity=0.5,
+                    line={"color": "#2F7FC1", "width": 1.2},
+                    opacity=0.7,
                 )
             )
             fig_tren.add_trace(
@@ -356,7 +600,7 @@ with tab1:
                     y=pdf_tren[kolom_ma],
                     mode="lines",
                     name=f"Moving Average ({int(jendela_ma)})",
-                    line={"color": "#fb923c", "width": 2.8},
+                    line={"color": WARNA["gerimis"], "width": 2.6},
                 )
             )
             gaya_chart(
@@ -378,11 +622,12 @@ with tab2:
         st.info("Data distribusi tidak tersedia untuk filter saat ini.")
     else:
         pdf_dist = df_dist.to_pandas()
-        palet_box = px.colors.qualitative.Vivid
+        palet_box = PALET_BIRU
         fig_box = go.Figure()
 
         for idx, row in pdf_dist.iterrows():
-            warna_item = palet_box[idx % len(palet_box)]
+            # satu warna untuk semua provinsi: warna di sini tidak membawa arti, posisi yang membedakan
+            warna_item = WARNA["langit"]
             fig_box.add_trace(
                 go.Box(
                     x=[row["provinsi"]],
@@ -428,13 +673,7 @@ with tab2:
         z_vals = df_hm.select(kolom_bulan).to_numpy()
         y_jam = df_hm["jam"].to_list()
 
-        skala_hm = (
-            "YlOrRd"
-            if variabel_utama in ("suhu", "suhu_terasa")
-            else "Blues"
-            if variabel_utama == "curah_hujan"
-            else "Tealgrn"
-        )
+        skala_hm = SKALA_BIRU
 
         fig_hm = px.imshow(
             z_vals,
@@ -513,8 +752,8 @@ with tab3:
                 "lon": False,
                 "ukuran_titik": False,
             },
-            color_continuous_scale="Turbo",
-            map_style="open-street-map",
+            color_continuous_scale=SKALA_BIRU,
+            map_style="carto-positron",
             zoom=3.8,
             center={"lat": -2.5, "lon": 118.0},
             labels={
@@ -543,7 +782,7 @@ with tab4:
     )
     df_ringkas = ringkasan_harian(f)
     st.download_button(
-        label="⬇️ Unduh Ringkasan Cuaca (.csv)",
+        label="Unduh ringkasan harian (CSV)",
         data=df_ringkas.write_csv(),
         file_name="cuacanusa_ringkasan_harian.csv",
         mime="text/csv",
