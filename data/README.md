@@ -6,6 +6,8 @@ Folder ini digunakan untuk menempatkan dataset yang dipakai dalam dashboard anal
 
 ---
 
+> **Data teks:** boleh jika setiap baris memiliki kolom waktu dan kategori/wilayah. Hasil NLP disimpan sebagai kolom baru dalam Parquet (lihat README utama, bagian Jenis Data).
+
 ## Informasi Dataset Kelompok
 
 - **Nama Dataset:** Data Cuaca Per Jam 38 Ibu Kota Provinsi Indonesia 2021–2025 (Open-Meteo Historical Weather API, reanalisis ERA5)
