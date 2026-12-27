@@ -438,7 +438,7 @@ with t3:
     st.subheader("Aktivitas perjalanan berdasarkan wilayah penjemputan")
     st.caption(
         "Analisis menggunakan wilayah asal perjalanan (PULocationID). "
-        "Grafik membandingkan jumlah perjalanan ant borough dan zona, "
+        "Grafik membandingkan jumlah perjalanan berdasarkan borough dan zona, "
         "sedangkan warna pada peta menunjukkan tingkat aktivitas penjemputan "
         "di setiap zona."
     )
