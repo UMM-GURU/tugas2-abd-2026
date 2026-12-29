@@ -390,6 +390,6 @@ Kelompok 2 orang: anggota yang merangkap Maintainer dinilai dengan rata-rata rub
 
 Wajib diisi oleh seluruh kelompok:
 - **Apakah menggunakan AI (ChatGPT / Claude / GitHub Copilot / LLM lain)?** Ya
-- **Jika Ya, sebutkan alat yang digunakan:** Claude (Anthropic)
+- **Jika Ya, sebutkan alat yang digunakan:** Claude (Anthropic) dan Gemini (Google)
 - **Komponen mana yang dibantu AI:** draf skrip ekstraksi data `src/extract.py`, isi awal `docs/architecture.md` dan `data/README.md`, penyesuaian `Dockerfile` dan perbaikan `lint_check.yml`, desain tema dashboard (globe 3D, animasi hujan, kartu kaca), panduan alur kerja Git dan Pull Request, serta penulisan bagian README (insight, etika data). Semua keluaran AI diperiksa, dijalankan, dan diuji ulang oleh anggota tim sebelum di-commit.
 - **Komitmen Tim:** Seluruh anggota tim memahami sepenuhnya kode yang diserahkan dan bertanggung jawab penuh atas integritas serta fungsionalitas aplikasi saat evaluasi/presentasi.
