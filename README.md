@@ -91,7 +91,7 @@ Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**.
 
 ## Tautan Produk Data
 
-- **Live Dashboard (Streamlit Community Cloud):** `https://[nama-app].streamlit.app`
+- **Live Dashboard (Streamlit Community Cloud):** https://cuaca-indonesia-abd.streamlit.app/
 - **Dataset Olahan (HuggingFace Datasets):** https://huggingface.co/datasets/nurul2604/cuaca-indonesia
 - **Video Presentasi (3–4 Menit):** `https://youtu.be/[video_id]` atau Google Drive Link
 
@@ -255,17 +255,41 @@ python -m pytest -q
 
 ## Insight Utama
 
-Tuliskan minimal 5 temuan yang didukung data dari dashboard (satu butir per temuan, sebutkan angka/grafiknya).
+Angka di bawah dihitung dengan DuckDB dari seluruh 1.665.018 baris data (2021–2025) dan dapat dilihat di dashboard tanpa filter. Curah hujan dinyatakan sebagai rata-rata per kota per tahun.
 
-1. [Isi insight 1]
+| Wilayah | Suhu rata-rata (°C) | Curah hujan (mm/kota/tahun) |
+|---|---:|---:|
+| Sulawesi | 26,8 | 2.689 |
+| Maluku | 26,7 | 3.621 |
+| Bali & Nusa Tenggara | 26,5 | 1.876 |
+| Sumatera | 26,4 | 3.110 |
+| Jawa | 26,3 | 2.262 |
+| Kalimantan | 26,3 | 3.886 |
+| Papua | 25,1 | 3.526 |
+
+1. **Kalimantan adalah wilayah terbasah**, dengan rata-rata 3.886 mm hujan per kota per tahun. Angka ini lebih dari dua kali lipat Bali & Nusa Tenggara (1.876 mm), wilayah terkering. Perbedaan ini terlihat di peta wilayah dan grafik curah hujan.
+2. **Perbedaan antarwilayah lebih besar pada hujan daripada suhu.** Di luar Papua, suhu rata-rata enam wilayah hanya berselisih 0,5 °C (26,3–26,8 °C), sedangkan curah hujannya berselisih 2,1 kali lipat (1.876–3.886 mm). Jadi, untuk perencanaan, pola hujan lebih menentukan perbedaan antarwilayah daripada suhu.
+3. **Papua adalah wilayah paling sejuk**, dengan rata-rata 25,1 °C, sekitar 1,7 °C di bawah Sulawesi (26,8 °C). Penyebab utamanya adalah Wamena (Papua Pegunungan) yang berada di dataran tinggi, sehingga menurunkan rata-rata wilayah. Ini terlihat di box plot distribusi suhu per provinsi.
+4. **Jawa termasuk wilayah kering**, dengan 2.262 mm per kota per tahun, terendah kedua setelah Bali & Nusa Tenggara dan sekitar 42% lebih rendah daripada Kalimantan. Untuk pulau dengan penduduk terpadat, hal ini relevan bagi perencanaan cadangan air saat musim kemarau.
+5. **Indonesia timur bagian utara sangat basah.** Maluku (3.621 mm) dan Papua (3.526 mm) menempati peringkat kedua dan ketiga terbasah, berbanding terbalik dengan tetangganya di selatan, Bali & Nusa Tenggara. Artinya, letak lintang dan posisi terhadap angin muson lebih berpengaruh daripada sekadar "barat vs timur".
 
 ---
 
 ## Etika Data dan UU PDP
 
-Jelaskan apakah dataset memuat data pribadi (UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi), risiko yang mungkin muncul dari dashboard, dan cara tim melindunginya (misalnya anonimisasi, agregasi per wilayah, tidak menampilkan baris individu).
+**Apakah dataset memuat data pribadi?** Tidak. Dataset berisi pengukuran cuaca per jam (suhu, kelembapan, curah hujan, angin, tutupan awan, tekanan udara) di 38 titik koordinat ibu kota provinsi. Tidak ada nama, NIK, alamat, nomor telepon, lokasi perangkat, atau informasi lain tentang orang perseorangan. Menurut UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi, data pribadi adalah data tentang orang perseorangan yang teridentifikasi atau dapat diidentifikasi. Data cuaca per kota tidak termasuk kategori tersebut, dan tidak dapat digabungkan untuk mengidentifikasi seseorang.
 
-[Isi pembahasan etika data]
+**Risiko yang tetap ada dan cara kami menanganinya:**
+
+| Risiko | Penanganan |
+|---|---|
+| Pengguna mengira angka di dashboard adalah pengukuran resmi BMKG | Sumber data (reanalisis ERA5 dari Open-Meteo, resolusi grid sekitar 25 km) dicantumkan di README dan `data/README.md`, bukan diklaim sebagai data stasiun |
+| Kesimpulan berlebihan untuk satu provinsi, padahal datanya hanya dari ibu kota | Setiap titik diberi label nama kota, dan keterbatasan ini dijelaskan di dokumentasi data |
+| Pelanggaran lisensi data | Data Open-Meteo berlisensi CC BY 4.0; atribusi ke Open-Meteo dicantumkan, dan API gratis dipakai untuk keperluan non-komersial (pendidikan) |
+| Data pengunjung dashboard | Dashboard tidak meminta login, tidak menyimpan input pengguna, dan tidak mengumpulkan data pribadi pengunjung |
+| Kebocoran kredensial | Tidak ada token atau kata sandi di repositori; dataset publik dibaca tanpa autentikasi |
+
+**Keterbatasan analisis:** data berupa hasil model reanalisis, bukan alat ukur langsung; hanya mencakup 38 ibu kota provinsi, sehingga tidak mewakili seluruh wilayah tiap provinsi; dan periode lima tahun (2021–2025) belum cukup untuk menyimpulkan tren perubahan iklim jangka panjang.
 
 ---
 
@@ -365,7 +389,7 @@ Kelompok 2 orang: anggota yang merangkap Maintainer dinilai dengan rata-rata rub
 ## Pernyataan Penggunaan AI (AI Disclosure Statement)
 
 Wajib diisi oleh seluruh kelompok:
-- **Apakah menggunakan AI (ChatGPT / Claude / GitHub Copilot / LLM lain)?** [Ya / Tidak]
-- **Jika Ya, sebutkan alat yang digunakan:** [Sebutkan alat]
-- **Komponen mana yang dibantu AI:** [Misal: saran kueri SQL window function, perbaikan CSS layout]
+- **Apakah menggunakan AI (ChatGPT / Claude / GitHub Copilot / LLM lain)?** Ya
+- **Jika Ya, sebutkan alat yang digunakan:** Claude (Anthropic)
+- **Komponen mana yang dibantu AI:** draf skrip ekstraksi data `src/extract.py`, isi awal `docs/architecture.md` dan `data/README.md`, penyesuaian `Dockerfile` dan perbaikan `lint_check.yml`, desain tema dashboard (globe 3D, animasi hujan, kartu kaca), panduan alur kerja Git dan Pull Request, serta penulisan bagian README (insight, etika data). Semua keluaran AI diperiksa, dijalankan, dan diuji ulang oleh anggota tim sebelum di-commit.
 - **Komitmen Tim:** Seluruh anggota tim memahami sepenuhnya kode yang diserahkan dan bertanggung jawab penuh atas integritas serta fungsionalitas aplikasi saat evaluasi/presentasi.
